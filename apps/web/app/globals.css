@@ -390,6 +390,9 @@ a {
 .main-column,
 .sidebar-column {
   min-width: 0;
+  align-self: start;   /* required for sticky inside CSS grid */
+  position: sticky;
+  top: 12px;
 }
 
 .main-stack {
@@ -403,8 +406,11 @@ a {
   gap: 12px;
   align-content: start;
   min-width: 0;
-  position: sticky;
-  top: 12px;
+  /* sidebar-stack is the scroll container; sticky lives on sidebar-column */
+  overflow-y: auto;
+  max-height: calc(100vh - 30px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(23, 49, 62, 0.15) transparent;
 }
 
 .table-card {
@@ -696,8 +702,9 @@ a {
 }
 
 .editor-card {
-  position: sticky;
-  top: 12px;
+  /* No sticky: the editor card is taller than the sidebar viewport.
+     The sidebar scrolls independently — the user scrolls within it to see
+     Metadata, Totals and SheetManager below the editor. */
 }
 
 .editor-header {
@@ -1102,18 +1109,18 @@ a {
     grid-template-columns: 1fr;
   }
 
+   .sidebar-column {
+     position: static;
+   }
+
    .sidebar-stack {
-    position: static;
-    top: auto;
+     overflow-y: visible;
+     max-height: none;
    }
 
    .metadata-editor-grid,
    .totals-note-stack {
      grid-template-columns: repeat(2, minmax(0, 1fr));
-   }
-
-   .editor-card {
-     position: static;
    }
 
    .hero-meta-grid,
