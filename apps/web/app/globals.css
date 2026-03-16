@@ -318,6 +318,20 @@ a {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Metric chips inside the compact header are slimmer than standalone chips */
+.compact-metrics .metric-chip {
+  padding: 5px 10px;
+}
+
+.compact-metrics .metric-value {
+  font-size: 0.9rem;
+}
+
+.compact-metrics .metric-note {
+  font-size: 0.62rem;
+  margin-top: 1px;
+}
 /* ─────────────────────────────────────────────────────────────────── */
 
 .metrics-grid {
@@ -446,10 +460,10 @@ a {
 }
 
 .table-scroll {
-  overflow-x: auto;
+  overflow: auto;
   width: 100%;
   max-width: 100%;
-  max-height: calc(100vh - 250px);
+  max-height: calc(100vh - 270px);
   border-radius: 18px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.45);
@@ -468,9 +482,15 @@ a {
   font-size: 0.64rem;
   letter-spacing: 0.11em;
   text-transform: uppercase;
+  vertical-align: middle;
   position: sticky;
   top: 0;
   z-index: 2;
+}
+
+/* Second header row must sit below the first (first row height ≈ 30px) */
+.logbook-table thead tr:nth-child(2) th {
+  top: 30px;
 }
 
 .logbook-table th,
@@ -532,9 +552,13 @@ a {
   text-transform: uppercase;
   border-top: 2px solid rgba(19, 79, 88, 0.18);
   position: sticky;
-  bottom: 0;
   z-index: 1;
 }
+
+/* Stack tfoot rows from the bottom upward — each row offset by the height of the rows below it (~32px each) */
+.logbook-table tfoot tr:nth-child(1) td { bottom: 64px; } /* TOTAL HOJA — above the other two */
+.logbook-table tfoot tr:nth-child(2) td { bottom: 32px; } /* TOTAL ANTERIOR */
+.logbook-table tfoot tr:nth-child(3) td { bottom: 0;    } /* TOTAL A LA FECHA — sticks at very bottom */
 
 .logbook-table tfoot tr:not(:first-child) td {
   background: #ddd0bb;
