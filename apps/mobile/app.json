@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "AeroBitacora",
+    "slug": "aerobitacora-mobile",
+    "scheme": "aerobitacora",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
+  }
+}

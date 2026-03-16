@@ -1,0 +1,13 @@
+{
+  "extends": "../../packages/config/typescript/expo.json",
+  "compilerOptions": {
+    "types": [
+      "react"
+    ]
+  },
+  "include": [
+    "App.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ]
+}
