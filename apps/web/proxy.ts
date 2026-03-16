@@ -8,7 +8,7 @@ const PUBLIC_PATHS = [
   "/api/auth/logout"
 ];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Allow public auth paths and Next.js internals
@@ -34,6 +34,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Run on all routes except static files
   matcher: ["/((?!_next/static|_next/image|favicon.ico|public/).*)"]
 };
