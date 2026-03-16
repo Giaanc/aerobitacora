@@ -11,7 +11,7 @@ const acceptNextDialog = (page: Page) => {
 };
 
 const waitForStablePersistence = async (page: Page) => {
-  await expect(page.locator(".editor-card").getByText("Datos locales guardados")).toBeVisible();
+  await expect(page.locator(".editor-card").getByText("Guardado local")).toBeVisible();
   await expect(page.locator(".table-card").getByText("0 sync pendientes")).toBeVisible();
 };
 
@@ -54,7 +54,7 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
   acceptNextDialog(page);
   await page.getByRole("button", { name: "Restablecer almacenamiento local" }).click();
 
-  await expect(page.getByRole("button", { name: seedSheetName })).toBeVisible();
+  await expect(page.getByRole("button", { name: seedSheetName }).first()).toBeVisible();
   await expect(page.locator("tbody tr")).toHaveCount(8);
   await waitForStablePersistence(page);
 
@@ -97,7 +97,7 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
   await waitForStablePersistence(page);
   await expect(page.getByRole("button", { name: createdSheetName })).toContainText("Sync: synced");
 
-  await page.getByRole("button", { name: seedSheetName }).click();
+  await page.getByRole("button", { name: seedSheetName }).first().click();
 
   await expect(tableBody).toContainText("CPL reciente");
   await expect(tableBody).not.toContainText(persistedRemark);
@@ -110,16 +110,21 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
 
   await page.reload();
 
+  // After reload, explicitly navigate to the created sheet (avoids depending on auto-selection
+  // order when multiple sheets exist due to server state from concurrent test runs)
   await expect(page.getByRole("button", { name: createdSheetName })).toBeVisible();
+  await page.getByRole("button", { name: createdSheetName }).click();
   await expect(tableBody).toContainText("PA-28");
   await expect(tableBody).toContainText("CCPW1");
   await expect(tableBody).toContainText(persistedRemark);
   await waitForStablePersistence(page);
 });
 
-test("resolves a stale local page conflict across two browser contexts", async ({ browser }) => {
-  const contextA = await browser.newContext();
-  const contextB = await browser.newContext();
+test("resolves a stale local page conflict across two browser contexts", async ({ browser }, testInfo) => {
+  // Use the same auth state so both devices authenticate as the same test pilot
+  const storageState = testInfo.project.use.storageState as string;
+  const contextA = await browser.newContext({ storageState });
+  const contextB = await browser.newContext({ storageState });
   const uniqueYear = 2030 + (Date.now() % 40);
   const uniqueSheetNumber = (Date.now() % 80) + 10;
   const uniqueBookNumber = (Date.now() % 9) + 1;
