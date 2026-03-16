@@ -278,6 +278,35 @@ a {
   font-size: 0.78rem;
   color: var(--muted);
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.header-export-btn {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.header-export-btn:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--muted);
+  color: var(--text);
+}
+.header-export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .header-pilot {
   display: flex;
   align-items: center;

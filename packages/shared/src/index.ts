@@ -1,6 +1,7 @@
 export * from "./domain/common";
 export * from "./domain/logbook";
 export * from "./editing/logbook-page";
+export * from "./export/logbook-export";
 export * from "./schemas/logbook.schema";
 export * from "./time/minutes";
 export * from "./totals/calculate-page-rollups";

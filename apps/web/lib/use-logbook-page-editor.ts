@@ -8,6 +8,8 @@ import {
   createSampleLogbookPageInstance,
   createUtcTimestamp,
   insertEntry,
+  pagesToCsv,
+  pagesToJson,
   removeEntry,
   sampleLogbookPage,
   sortLogbookPageSummaries,
@@ -787,6 +789,17 @@ export const useLogbookPageEditor = () => {
     return syncRepository();
   }, [syncRepository]);
 
+  const exportLocalData = useCallback(async (format: "csv" | "json"): Promise<string> => {
+    const repository = repositoryRef.current;
+    if (!repository) return "";
+
+    const summaries = await repository.listPages();
+    const fullPages = await Promise.all(summaries.map((s) => repository.getPage(s.id)));
+    const pages = fullPages.filter((p): p is LogbookPage => p !== null);
+
+    return format === "csv" ? pagesToCsv(pages) : pagesToJson(pages);
+  }, []);
+
   const resolveActivePageConflict = useCallback(
     async (resolution: BrowserLogbookPageConflictResolution) => {
       const repository = repositoryRef.current;
@@ -867,6 +880,7 @@ export const useLogbookPageEditor = () => {
     isResolvingConflict,
     syncOverview,
     syncNow,
+    exportLocalData,
     resolveActivePageConflict,
     openPage,
     createPage,

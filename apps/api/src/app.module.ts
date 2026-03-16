@@ -3,6 +3,7 @@ import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { SyncController } from "./sync/sync.controller";
 import { SyncService } from "./sync/sync.service";
+import { ExportController } from "./sync/export.controller";
 import { SYNC_STORE } from "./sync/sync-store.interface";
 import { InMemorySyncStore } from "./sync/sync.store";
 import { PrismaSyncStore } from "./sync/prisma-sync.store";
@@ -16,7 +17,7 @@ const usePrisma = Boolean(process.env.DATABASE_URL);
     ...(usePrisma ? [DatabaseModule] : []),
     AuthModule,
   ],
-  controllers: [AppController, SyncController],
+  controllers: [AppController, SyncController, ExportController],
   providers: [
     AppService,
     SyncService,
