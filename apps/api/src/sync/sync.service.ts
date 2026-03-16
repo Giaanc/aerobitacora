@@ -17,7 +17,7 @@ export class SyncService {
     this.store = store;
   }
 
-  public async sync(request: SyncRequest): Promise<SyncResponse> {
+  public async sync(request: SyncRequest, pilotId: string): Promise<SyncResponse> {
     const acceptedMutationIds: string[] = [];
     const rejectedMutations: SyncResponse["rejectedMutations"] = [];
 
@@ -30,7 +30,7 @@ export class SyncService {
         continue;
       }
 
-      if (!(await this.store.validateBaseRevision(mutation))) {
+      if (!(await this.store.validateBaseRevision(mutation, pilotId))) {
         rejectedMutations.push({
           mutationId: mutation.mutationId,
           reason: "stale_base_revision"
@@ -47,14 +47,15 @@ export class SyncService {
           continue;
         }
 
-        await this.store.applyPageUpsert(mutation.payload as LogbookPage, mutation.occurredAt);
+        await this.store.applyPageUpsert(mutation.payload as LogbookPage, mutation.occurredAt, pilotId);
         acceptedMutationIds.push(mutation.mutationId);
         continue;
       }
 
       await this.store.applyPageDelete(
         mutation.entityId,
-        (mutation.payload as SyncDeletePayload).deletedAt
+        (mutation.payload as SyncDeletePayload).deletedAt,
+        pilotId
       );
       acceptedMutationIds.push(mutation.mutationId);
     }
@@ -66,7 +67,7 @@ export class SyncService {
       rejectedMutations,
       pullCursor: serverRevision,
       serverRevision,
-      changes: await this.store.getChangesSinceCursor(request.pullCursor)
+      changes: await this.store.getChangesSinceCursor(request.pullCursor, pilotId)
     }) as SyncResponse;
   }
 }

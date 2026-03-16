@@ -15,23 +15,30 @@ model SyncRevision {
 
 model StoredPage {
   id             String  @id
+  pilotId        String  @map("pilot_id")
   payload        Json
   serverRevision String  @map("server_revision")
   updatedAt      String  @map("updated_at")
   deletedAt      String? @map("deleted_at")
 
+  pilot Pilot @relation(fields: [pilotId], references: [id])
+
+  @@index([pilotId])
   @@map("stored_pages")
 }
 
 model ChangeLogEntry {
   id         Int     @id @default(autoincrement())
+  pilotId    String  @map("pilot_id")
   revision   String
   entityName String  @map("entity_name")
   entityId   String  @map("entity_id")
   changedAt  String  @map("changed_at")
   deletedAt  String? @map("deleted_at")
 
-  @@index([revision])
+  pilot Pilot @relation(fields: [pilotId], references: [id])
+
+  @@index([pilotId, revision])
   @@map("sync_changelog")
 }
 
@@ -43,6 +50,9 @@ model Pilot {
   licenseNumber String? @map("license_number")
   createdAt     String  @map("created_at")
   updatedAt     String  @map("updated_at")
+
+  pages            StoredPage[]
+  changeLogEntries ChangeLogEntry[]
 
   @@map("pilots")
 }

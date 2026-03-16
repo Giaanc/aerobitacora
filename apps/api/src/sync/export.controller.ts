@@ -4,11 +4,13 @@ import {
   Get,
   Inject,
   Query,
+  Req,
   Res,
   UseGuards
 } from "@nestjs/common";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { pagesToCsv, pagesToJson } from "@aerobitacora/shared";
+import type { JwtPayload } from "../auth/auth.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { SYNC_STORE, ISyncStore } from "./sync-store.interface";
 
@@ -24,13 +26,15 @@ export class ExportController {
   @UseGuards(JwtAuthGuard)
   public async export(
     @Query("format") format: string = "json",
+    @Req() req: Request,
     @Res() res: Response
   ) {
     if (format !== "csv" && format !== "json") {
       throw new BadRequestException("El parámetro format debe ser 'csv' o 'json'.");
     }
 
-    const changes = await this.syncStore.getChangesSinceCursor(null);
+    const pilotId = (req as Request & { pilot: JwtPayload }).pilot.sub;
+    const changes = await this.syncStore.getChangesSinceCursor(null, pilotId);
     const pages = changes.pages.filter((p) => !changes.deletedEntityIds.includes(p.id));
 
     if (format === "csv") {

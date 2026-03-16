@@ -8,12 +8,12 @@ export interface StoredPageRecord {
 }
 
 export interface ISyncStore {
-  getPage(pageId: string): Promise<StoredPageRecord | null>;
-  applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString): Promise<string>;
-  applyPageDelete(pageId: string, deletedAt: UtcTimestampString): Promise<string>;
+  getPage(pageId: string, pilotId: string): Promise<StoredPageRecord | null>;
+  applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString, pilotId: string): Promise<string>;
+  applyPageDelete(pageId: string, deletedAt: UtcTimestampString, pilotId: string): Promise<string>;
   getServerRevision(): Promise<string>;
-  getChangesSinceCursor(pullCursor: string | null): Promise<SyncResponse["changes"]>;
-  validateBaseRevision(mutation: SyncMutation): Promise<boolean>;
+  getChangesSinceCursor(pullCursor: string | null, pilotId: string): Promise<SyncResponse["changes"]>;
+  validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean>;
 }
 
 export const SYNC_STORE = Symbol("SYNC_STORE");

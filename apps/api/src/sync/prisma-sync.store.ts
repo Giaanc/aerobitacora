@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import type { LogbookPage, SyncMutation, SyncResponse, UtcTimestampString } from "@aerobitacora/shared";
 import { PrismaService } from "../database/prisma.service";
 import type { ISyncStore, StoredPageRecord } from "./sync-store.interface";
@@ -11,8 +12,10 @@ export class PrismaSyncStore implements ISyncStore {
     this.prisma = prisma;
   }
 
-  public async getPage(pageId: string): Promise<StoredPageRecord | null> {
-    const row = await this.prisma.storedPage.findUnique({ where: { id: pageId } });
+  public async getPage(pageId: string, pilotId: string): Promise<StoredPageRecord | null> {
+    const row = await this.prisma.storedPage.findFirst({
+      where: { id: pageId, pilotId }
+    });
     if (!row) return null;
 
     return {
@@ -23,7 +26,11 @@ export class PrismaSyncStore implements ISyncStore {
     };
   }
 
-  public async applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString): Promise<string> {
+  public async applyPageUpsert(
+    page: LogbookPage,
+    occurredAt: UtcTimestampString,
+    pilotId: string
+  ): Promise<string> {
     const revision = await this.nextRevision();
 
     await this.prisma.$transaction([
@@ -31,6 +38,7 @@ export class PrismaSyncStore implements ISyncStore {
         where: { id: page.id },
         create: {
           id: page.id,
+          pilotId,
           payload: JSON.parse(JSON.stringify(page)),
           serverRevision: revision,
           updatedAt: occurredAt,
@@ -45,6 +53,7 @@ export class PrismaSyncStore implements ISyncStore {
       }),
       this.prisma.changeLogEntry.create({
         data: {
+          pilotId,
           revision,
           entityName: "logbookPage",
           entityId: page.id,
@@ -57,14 +66,21 @@ export class PrismaSyncStore implements ISyncStore {
     return revision;
   }
 
-  public async applyPageDelete(pageId: string, deletedAt: UtcTimestampString): Promise<string> {
+  public async applyPageDelete(
+    pageId: string,
+    deletedAt: UtcTimestampString,
+    pilotId: string
+  ): Promise<string> {
     const revision = await this.nextRevision();
 
-    const existing = await this.prisma.storedPage.findUnique({ where: { id: pageId } });
+    const existing = await this.prisma.storedPage.findFirst({
+      where: { id: pageId, pilotId }
+    });
 
-    const operations = [
+    const operations: Prisma.PrismaPromise<unknown>[] = [
       this.prisma.changeLogEntry.create({
         data: {
+          pilotId,
           revision,
           entityName: "logbookPage",
           entityId: pageId,
@@ -83,7 +99,7 @@ export class PrismaSyncStore implements ISyncStore {
             updatedAt: deletedAt,
             serverRevision: revision
           }
-        }) as unknown as Parameters<typeof this.prisma.$transaction>[0][number]
+        }) as unknown as Prisma.PrismaPromise<unknown>
       );
     }
 
@@ -96,17 +112,22 @@ export class PrismaSyncStore implements ISyncStore {
     return String(row?.value ?? 0);
   }
 
-  public async getChangesSinceCursor(pullCursor: string | null): Promise<SyncResponse["changes"]> {
+  public async getChangesSinceCursor(
+    pullCursor: string | null,
+    pilotId: string
+  ): Promise<SyncResponse["changes"]> {
     const cursorValue = pullCursor === null ? null : Number(pullCursor);
 
     const relevantChanges = await this.prisma.changeLogEntry.findMany({
-      where: cursorValue !== null && Number.isFinite(cursorValue)
-        ? { revision: { gt: String(cursorValue) } }
-        : {},
+      where: {
+        pilotId,
+        ...(cursorValue !== null && Number.isFinite(cursorValue)
+          ? { revision: { gt: String(cursorValue) } }
+          : {})
+      },
       orderBy: { id: "asc" }
     });
 
-    // For numeric comparison, filter in JS (revision stored as string)
     const filtered = cursorValue !== null && Number.isFinite(cursorValue)
       ? relevantChanges.filter((r) => Number(r.revision) > cursorValue)
       : relevantChanges;
@@ -120,7 +141,7 @@ export class PrismaSyncStore implements ISyncStore {
 
     const pageRows = upsertedEntityIds.size > 0
       ? await this.prisma.storedPage.findMany({
-          where: { id: { in: Array.from(upsertedEntityIds) }, deletedAt: null }
+          where: { id: { in: Array.from(upsertedEntityIds) }, pilotId, deletedAt: null }
         })
       : [];
 
@@ -138,9 +159,9 @@ export class PrismaSyncStore implements ISyncStore {
     };
   }
 
-  public async validateBaseRevision(mutation: SyncMutation): Promise<boolean> {
-    const existing = await this.prisma.storedPage.findUnique({
-      where: { id: mutation.entityId },
+  public async validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean> {
+    const existing = await this.prisma.storedPage.findFirst({
+      where: { id: mutation.entityId, pilotId },
       select: { serverRevision: true }
     });
 

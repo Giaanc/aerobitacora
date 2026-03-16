@@ -14,26 +14,44 @@ interface ChangeLogRecord {
   deletedAt: UtcTimestampString | null;
 }
 
+interface PilotState {
+  pages: Map<string, StoredPageRecord>;
+  changeLog: ChangeLogRecord[];
+}
+
 export class InMemorySyncStore implements ISyncStore {
-  private readonly pages = new Map<string, StoredPageRecord>();
-  private readonly changeLog: ChangeLogRecord[] = [];
+  private readonly pilotStates = new Map<string, PilotState>();
   private currentRevision = 0;
 
-  public async getPage(pageId: string): Promise<StoredPageRecord | null> {
-    return this.pages.get(pageId) ?? null;
+  private getOrCreatePilotState(pilotId: string): PilotState {
+    let state = this.pilotStates.get(pilotId);
+    if (!state) {
+      state = { pages: new Map(), changeLog: [] };
+      this.pilotStates.set(pilotId, state);
+    }
+    return state;
   }
 
-  public async applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString): Promise<string> {
-    const revision = this.nextRevision();
+  public async getPage(pageId: string, pilotId: string): Promise<StoredPageRecord | null> {
+    return this.getOrCreatePilotState(pilotId).pages.get(pageId) ?? null;
+  }
 
-    this.pages.set(page.id, {
+  public async applyPageUpsert(
+    page: LogbookPage,
+    occurredAt: UtcTimestampString,
+    pilotId: string
+  ): Promise<string> {
+    const revision = this.nextRevision();
+    const state = this.getOrCreatePilotState(pilotId);
+
+    state.pages.set(page.id, {
       data: page,
       serverRevision: revision,
       updatedAt: occurredAt,
       deletedAt: null
     });
 
-    this.changeLog.push({
+    state.changeLog.push({
       revision,
       entityName: "logbookPage",
       entityId: page.id,
@@ -44,12 +62,17 @@ export class InMemorySyncStore implements ISyncStore {
     return revision;
   }
 
-  public async applyPageDelete(pageId: string, deletedAt: UtcTimestampString): Promise<string> {
+  public async applyPageDelete(
+    pageId: string,
+    deletedAt: UtcTimestampString,
+    pilotId: string
+  ): Promise<string> {
     const revision = this.nextRevision();
-    const existing = this.pages.get(pageId);
+    const state = this.getOrCreatePilotState(pilotId);
+    const existing = state.pages.get(pageId);
 
     if (existing) {
-      this.pages.set(pageId, {
+      state.pages.set(pageId, {
         ...existing,
         deletedAt,
         updatedAt: deletedAt,
@@ -57,7 +80,7 @@ export class InMemorySyncStore implements ISyncStore {
       });
     }
 
-    this.changeLog.push({
+    state.changeLog.push({
       revision,
       entityName: "logbookPage",
       entityId: pageId,
@@ -72,15 +95,19 @@ export class InMemorySyncStore implements ISyncStore {
     return String(this.currentRevision);
   }
 
-  public async getChangesSinceCursor(pullCursor: string | null): Promise<SyncResponse["changes"]> {
+  public async getChangesSinceCursor(
+    pullCursor: string | null,
+    pilotId: string
+  ): Promise<SyncResponse["changes"]> {
+    const state = this.getOrCreatePilotState(pilotId);
     const currentCursor = pullCursor === null ? null : Number(pullCursor);
     const relevantChanges = currentCursor !== null && Number.isFinite(currentCursor)
-      ? this.changeLog.filter((record) => Number(record.revision) > currentCursor)
-      : this.changeLog;
+      ? state.changeLog.filter((record) => Number(record.revision) > currentCursor)
+      : state.changeLog;
 
     const pageRecords = relevantChanges
       .filter((record) => record.deletedAt === null)
-      .map((record) => this.pages.get(record.entityId))
+      .map((record) => state.pages.get(record.entityId))
       .filter((record): record is StoredPageRecord => {
         return record !== undefined && record.deletedAt === null;
       });
@@ -109,8 +136,8 @@ export class InMemorySyncStore implements ISyncStore {
     };
   }
 
-  public async validateBaseRevision(mutation: SyncMutation): Promise<boolean> {
-    const existing = this.pages.get(mutation.entityId);
+  public async validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean> {
+    const existing = this.getOrCreatePilotState(pilotId).pages.get(mutation.entityId);
 
     if (mutation.operation === "upsert" && mutation.baseServerRevision === null) {
       return existing === undefined;
