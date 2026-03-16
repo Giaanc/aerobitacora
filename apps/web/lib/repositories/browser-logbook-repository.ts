@@ -111,8 +111,6 @@ class AeroBitacoraDexieDatabase extends Dexie {
 
 const database = new AeroBitacoraDexieDatabase();
 
-const trimBaseUrl = (baseUrl: string) => baseUrl.replace(/\/+$/, "");
-
 const formatSyncError = (error: unknown) => {
   return error instanceof Error ? error.message : "No se pudo sincronizar con el servidor.";
 };
@@ -339,7 +337,9 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
     };
   }
 
-  public async syncWithServer(apiBaseUrl: string): Promise<BrowserRepositorySyncOverview> {
+  // apiBaseUrl kept for interface compatibility but unused — sync goes through
+  // the Next.js BFF proxy at /api/sync which injects the httpOnly JWT server-side.
+  public async syncWithServer(_apiBaseUrl?: string): Promise<BrowserRepositorySyncOverview> {
     await this.writeSettings({
       [SETTINGS_KEYS.status]: "syncing",
       [SETTINGS_KEYS.lastSyncError]: ""
@@ -349,7 +349,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
       const deviceId = await this.getOrCreateDeviceId();
       const pullCursor = await this.getSetting(SETTINGS_KEYS.pullCursor);
       const outgoingMutations = await this.buildOutgoingMutations();
-      const response = await fetch(`${trimBaseUrl(apiBaseUrl)}/v1/sync`, {
+      const response = await fetch("/api/sync", {
         method: "POST",
         headers: {
           "content-type": "application/json"

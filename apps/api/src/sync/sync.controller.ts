@@ -1,5 +1,6 @@
-import { BadRequestException, Body, Controller, Inject, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Inject, Post, UseGuards } from "@nestjs/common";
 import { syncRequestSchema } from "@aerobitacora/shared";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { SyncService } from "./sync.service";
 
 @Controller("sync")
@@ -11,6 +12,7 @@ export class SyncController {
   }
 
   @Post()
+  @UseGuards(JwtAuthGuard)
   public async sync(@Body() payload: unknown) {
     const parsedPayload = syncRequestSchema.safeParse(payload);
 

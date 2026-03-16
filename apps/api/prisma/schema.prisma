@@ -34,3 +34,15 @@ model ChangeLogEntry {
   @@index([revision])
   @@map("sync_changelog")
 }
+
+model Pilot {
+  id            String  @id @default(uuid())
+  email         String  @unique
+  passwordHash  String  @map("password_hash")
+  name          String?
+  licenseNumber String? @map("license_number")
+  createdAt     String  @map("created_at")
+  updatedAt     String  @map("updated_at")
+
+  @@map("pilots")
+}

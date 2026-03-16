@@ -41,10 +41,22 @@ async function withTestServer(run: (baseUrl: string) => Promise<void>) {
   }
 }
 
-async function postSync(baseUrl: string, payload: SyncRequest | Record<string, unknown>) {
+async function registerPilot(baseUrl: string, email: string, password: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/v1/auth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await response.json() as { token: string };
+  return body.token;
+}
+
+async function postSync(baseUrl: string, payload: SyncRequest | Record<string, unknown>, token?: string) {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) headers["authorization"] = `Bearer ${token}`;
   const response = await fetch(`${baseUrl}/v1/sync`, {
     method: "POST",
-    headers: jsonHeaders,
+    headers,
     body: JSON.stringify(payload)
   });
   const body = (await response.json()) as Record<string, unknown>;
@@ -54,6 +66,7 @@ async function postSync(baseUrl: string, payload: SyncRequest | Record<string, u
 
 test("accepts a logbook page upsert and returns pulled changes", async () => {
   await withTestServer(async (baseUrl) => {
+    const token = await registerPilot(baseUrl, 'pilot1@test.com', 'password123');
     const page = createPage("page-upsert");
     const request: SyncRequest = {
       deviceId: "test-device",
@@ -71,7 +84,7 @@ test("accepts a logbook page upsert and returns pulled changes", async () => {
       ]
     };
 
-    const { response, body } = await postSync(baseUrl, request);
+    const { response, body } = await postSync(baseUrl, request, token);
 
     assert.equal(response.status, 201);
 
@@ -92,6 +105,7 @@ test("accepts a logbook page upsert and returns pulled changes", async () => {
 
 test("rejects stale revisions for an existing logbook page", async () => {
   await withTestServer(async (baseUrl) => {
+    const token = await registerPilot(baseUrl, 'pilot2@test.com', 'password123');
     const page = createPage("page-stale");
 
     await postSync(baseUrl, {
@@ -108,7 +122,7 @@ test("rejects stale revisions for an existing logbook page", async () => {
           payload: page
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const updatedPage = {
       ...page,
@@ -129,7 +143,7 @@ test("rejects stale revisions for an existing logbook page", async () => {
           payload: updatedPage
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     assert.equal(updateResponse.response.status, 201);
 
@@ -150,7 +164,7 @@ test("rejects stale revisions for an existing logbook page", async () => {
           }
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const syncResponse = staleResponse.body as unknown as SyncResponse;
     assert.equal(staleResponse.response.status, 201);
@@ -169,6 +183,7 @@ test("rejects stale revisions for an existing logbook page", async () => {
 
 test("rejects unsupported flightEntry mutations in v1", async () => {
   await withTestServer(async (baseUrl) => {
+    const token = await registerPilot(baseUrl, 'pilot3@test.com', 'password123');
     const page = createPage("page-flight-entry");
     const entry = page.entries[0];
     assert.ok(entry);
@@ -187,7 +202,7 @@ test("rejects unsupported flightEntry mutations in v1", async () => {
           payload: entry
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const syncResponse = body as unknown as SyncResponse;
     assert.equal(response.status, 201);
@@ -205,6 +220,8 @@ test("rejects unsupported flightEntry mutations in v1", async () => {
 
 test("returns 400 when a logbook page payload fails schema validation", async () => {
   await withTestServer(async (baseUrl) => {
+    const token = await registerPilot(baseUrl, 'pilot4@test.com', 'password123');
+
     const { response, body } = await postSync(baseUrl, {
       deviceId: "test-device",
       pullCursor: null,
@@ -223,7 +240,7 @@ test("returns 400 when a logbook page payload fails schema validation", async ()
           }
         }
       ]
-    });
+    }, token);
 
     assert.equal(response.status, 400);
     assert.equal(body.message, "sync_request_validation_failed");
@@ -233,6 +250,7 @@ test("returns 400 when a logbook page payload fails schema validation", async ()
 
 test("accepts deletes and returns them on later pulls", async () => {
   await withTestServer(async (baseUrl) => {
+    const token = await registerPilot(baseUrl, 'pilot5@test.com', 'password123');
     const page = createPage("page-delete");
 
     const createResult = await postSync(baseUrl, {
@@ -249,7 +267,7 @@ test("accepts deletes and returns them on later pulls", async () => {
           payload: page
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const createdSyncResponse = createResult.body as unknown as SyncResponse;
     assert.equal(createResult.response.status, 201);
@@ -275,7 +293,7 @@ test("accepts deletes and returns them on later pulls", async () => {
           }
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const deletedSyncResponse = deleteResult.body as unknown as SyncResponse;
     assert.equal(deleteResult.response.status, 201);
@@ -287,7 +305,7 @@ test("accepts deletes and returns them on later pulls", async () => {
       deviceId: "test-device",
       pullCursor: "1",
       mutations: []
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const pullSyncResponse = pullResult.body as unknown as SyncResponse;
     assert.equal(pullResult.response.status, 201);
@@ -303,6 +321,7 @@ test("accepts deletes and returns them on later pulls", async () => {
 
 test("returns the latest page revision for pulled pages after multiple updates", async () => {
   await withTestServer(async (baseUrl) => {
+    const token = await registerPilot(baseUrl, 'pilot6@test.com', 'password123');
     const page = createPage("page-revision-tracking");
 
     await postSync(baseUrl, {
@@ -319,7 +338,7 @@ test("returns the latest page revision for pulled pages after multiple updates",
           payload: page
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const updatedPage = {
       ...page,
@@ -340,7 +359,7 @@ test("returns the latest page revision for pulled pages after multiple updates",
           payload: updatedPage
         }
       ]
-    } satisfies SyncRequest);
+    } satisfies SyncRequest, token);
 
     const syncResponse = updateResult.body as unknown as SyncResponse;
     assert.equal(updateResult.response.status, 201);
@@ -350,5 +369,28 @@ test("returns the latest page revision for pulled pages after multiple updates",
     assert.deepEqual(syncResponse.changes.pageServerRevisions, {
       [updatedPage.id]: "2"
     });
+  });
+});
+
+test("returns 401 when sync called without token", async () => {
+  await withTestServer(async (baseUrl) => {
+    const page = createPage("page-no-auth");
+    const { response } = await postSync(baseUrl, {
+      deviceId: "test-device",
+      pullCursor: null,
+      mutations: [
+        {
+          mutationId: "m-no-auth",
+          entityName: "logbookPage",
+          entityId: page.id,
+          operation: "upsert",
+          occurredAt: "2026-03-15T10:00:00.000Z",
+          baseServerRevision: null,
+          payload: page
+        }
+      ]
+    } satisfies SyncRequest);
+
+    assert.equal(response.status, 401);
   });
 });

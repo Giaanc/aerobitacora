@@ -36,8 +36,6 @@ type ExtendedLogbookPageSummary = LogbookPageSummary & {
   serverRevision?: string | null;
 };
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001").trim();
-
 const buildDuplicateSheetMessage = (year: number, sheetNumber: number) => {
   return `Ya existe otra hoja con ano ${year} y numero ${sheetNumber}.`;
 };
@@ -198,7 +196,7 @@ export const useLogbookPageEditor = () => {
     const runSync = async () => {
       const repository = repositoryRef.current;
 
-      if (!repository || API_BASE_URL.length === 0) {
+      if (!repository) {
         return null;
       }
 
@@ -211,7 +209,7 @@ export const useLogbookPageEditor = () => {
         lastSyncError: null
       });
 
-      const nextSyncOverview = await repository.syncWithServer(API_BASE_URL);
+      const nextSyncOverview = await repository.syncWithServer();
       setSyncOverview(nextSyncOverview);
 
       const refreshedPages = await repository.listPages();

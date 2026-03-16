@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { bodyFont, displayFont, monoFont } from "../lib/fonts";
+import { AuthProvider } from "../lib/auth-context";
 
 export const metadata: Metadata = {
   title: "AeroBitacora",
@@ -14,7 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body
         className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable}`}
       >
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

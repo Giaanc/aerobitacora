@@ -18,12 +18,16 @@
     "@aerobitacora/shared": "workspace:*",
     "@nestjs/common": "^11.1.16",
     "@nestjs/core": "^11.1.16",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.1.16",
     "@prisma/client": "^7.5.0",
+    "bcrypt": "^6.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^20.17.57",
     "prisma": "^7.5.0",
     "rimraf": "^6.0.1",
