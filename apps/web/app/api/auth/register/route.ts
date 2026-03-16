@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 const API_BASE = (process.env.API_BASE_URL ?? "http://localhost:3001").trim();
 const SEVEN_DAYS = 7 * 24 * 60 * 60;
+const IS_SECURE = process.env.SECURE_COOKIES === "true";
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set("ab_token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: IS_SECURE,
       sameSite: "lax",
       maxAge: SEVEN_DAYS,
       path: "/"
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
       encodeURIComponent(JSON.stringify({ pilotId, email, name: name ?? null })),
       {
         httpOnly: false,
-        secure: process.env.NODE_ENV === "production",
+        secure: IS_SECURE,
         sameSite: "lax",
         maxAge: SEVEN_DAYS,
         path: "/"

@@ -71,15 +71,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         const data = (await res.json()) as {
-          pilotId: string;
-          email: string;
+          pilotId: string | null;
+          email: string | null;
           name: string | null;
         };
-        setState({
-          user: { pilotId: data.pilotId, email: data.email, name: data.name },
-          loading: false,
-          error: null,
-        });
+        if (data.pilotId && data.email) {
+          setState({
+            user: { pilotId: data.pilotId, email: data.email, name: data.name },
+            loading: false,
+            error: null,
+          });
+        } else {
+          setState({ user: null, loading: false, error: null });
+        }
       })
       .catch(() => {
         setState({ user: null, loading: false, error: null });

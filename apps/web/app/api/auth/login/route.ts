@@ -2,6 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 
 const API_BASE = (process.env.API_BASE_URL ?? "http://localhost:3001").trim();
 const SEVEN_DAYS = 7 * 24 * 60 * 60;
+// SECURE_COOKIES=true must be set explicitly in production deployments.
+// In local dev and E2E (http://127.0.0.1), cookies must NOT have Secure flag
+// because Chrome only sends Secure cookies over HTTPS (localhost gets a special exception).
+const IS_SECURE = process.env.SECURE_COOKIES === "true";
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -44,7 +48,7 @@ export async function POST(request: NextRequest) {
     // httpOnly: JWT is never accessible to browser JS — XSS cannot steal it
     response.cookies.set("ab_token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: IS_SECURE,
       sameSite: "lax",
       maxAge: SEVEN_DAYS,
       path: "/"
@@ -56,7 +60,7 @@ export async function POST(request: NextRequest) {
       encodeURIComponent(JSON.stringify({ pilotId, email, name: name ?? null })),
       {
         httpOnly: false,
-        secure: process.env.NODE_ENV === "production",
+        secure: IS_SECURE,
         sameSite: "lax",
         maxAge: SEVEN_DAYS,
         path: "/"

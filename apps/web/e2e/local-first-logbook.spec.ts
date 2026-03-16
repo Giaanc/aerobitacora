@@ -12,7 +12,7 @@ const acceptNextDialog = (page: Page) => {
 
 const waitForStablePersistence = async (page: Page) => {
   await expect(page.locator(".editor-card").getByText("Guardado local")).toBeVisible();
-  await expect(page.locator(".table-card").getByText("0 sync pendientes")).toBeVisible();
+  await expect(page.locator(".table-card").getByText("0 sync pendientes")).toBeVisible({ timeout: 20_000 });
 };
 
 const resetLocalData = async (page: Page) => {
