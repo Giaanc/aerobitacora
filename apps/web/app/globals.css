@@ -278,6 +278,36 @@ a {
   font-size: 0.78rem;
   color: var(--muted);
 }
+.header-pilot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.header-pilot-name {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.header-logout-btn {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.header-logout-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
 
 .compact-stats {
   display: flex;

@@ -1,3 +1,6 @@
+"use client";
+
+import { useAuth } from "../../lib/auth-context";
 import { LogbookMetricChip } from "./logbook-metric-chip";
 import type { LogbookViewModel } from "../../lib/logbook-view-model";
 
@@ -6,6 +9,8 @@ export function LogbookHeader({
 }: Readonly<{
   viewModel: LogbookViewModel;
 }>) {
+  const { user, logout } = useAuth();
+
   return (
     <header className="compact-header">
       <div className="compact-header-top">
@@ -23,6 +28,19 @@ export function LogbookHeader({
             </article>
           ))}
         </div>
+        {user && (
+          <div className="header-pilot">
+            <span className="header-pilot-name">✈ {user.name ?? user.email}</span>
+            <button
+              className="header-logout-btn"
+              onClick={() => { void logout(); }}
+              type="button"
+              aria-label="Cerrar sesión"
+            >
+              Salir
+            </button>
+          </div>
+        )}
       </div>
       <div className="compact-metrics">
         {viewModel.hero.metrics.map((metric) => (
