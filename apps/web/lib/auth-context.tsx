@@ -54,10 +54,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error: null
   });
 
-  // Hydrate from the non-httpOnly display cookie on mount
+  // Hydrate from the non-httpOnly display cookie on mount.
+  // If the display cookie is missing but the httpOnly JWT is still valid,
+  // call /api/auth/me to recover the session without a full re-login.
   useEffect(() => {
     const user = readUserCookie();
-    setState({ user, loading: false, error: null });
+    if (user) {
+      setState({ user, loading: false, error: null });
+      return;
+    }
+    // Cookie may have been cleared — try to recover via the server-side token
+    void fetch("/api/auth/me")
+      .then(async (res) => {
+        if (!res.ok) {
+          setState({ user: null, loading: false, error: null });
+          return;
+        }
+        const data = (await res.json()) as {
+          pilotId: string;
+          email: string;
+          name: string | null;
+        };
+        setState({
+          user: { pilotId: data.pilotId, email: data.email, name: data.name },
+          loading: false,
+          error: null,
+        });
+      })
+      .catch(() => {
+        setState({ user: null, loading: false, error: null });
+      });
   }, []);
 
   const login = useCallback(

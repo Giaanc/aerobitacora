@@ -5,7 +5,8 @@ const PUBLIC_PATHS = [
   "/register",
   "/api/auth/login",
   "/api/auth/register",
-  "/api/auth/logout"
+  "/api/auth/logout",
+  "/api/auth/me"
 ];
 
 export function proxy(request: NextRequest) {
