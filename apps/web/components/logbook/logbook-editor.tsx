@@ -46,7 +46,7 @@ export function LogbookEditor() {
   return (
     <main className="page-shell">
       <LogbookShell
-        header={<LogbookHeader viewModel={editor.viewModel} onExport={editor.exportLocalData} />}
+        header={<LogbookHeader viewModel={editor.viewModel} onExportExcel={editor.exportToExcel} />}
         sidebarOpen={sidebarOpen}
         aside={
           <div className="sidebar-stack">

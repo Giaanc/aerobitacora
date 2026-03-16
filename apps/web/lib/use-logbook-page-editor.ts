@@ -9,8 +9,6 @@ import {
   createSampleLogbookPageInstance,
   createUtcTimestamp,
   insertEntry,
-  pagesToCsv,
-  pagesToJson,
   removeEntry,
   sampleLogbookPage,
   sortLogbookPageSummaries,
@@ -727,15 +725,28 @@ export const useLogbookPageEditor = () => {
 
   const syncNow = useCallback(async () => syncRepository(), [syncRepository]);
 
-  const exportLocalData = useCallback(async (format: "csv" | "json"): Promise<string> => {
+  const exportToExcel = useCallback(async (pilotName?: string): Promise<void> => {
     const repository = repositoryRef.current;
-    if (!repository) return "";
+    if (!repository) return;
 
     const summaries = await repository.listPages();
     const fullPages = await Promise.all(summaries.map((s) => repository.getPage(s.id)));
     const allPages = fullPages.filter((p): p is LogbookPage => p !== null);
 
-    return format === "csv" ? pagesToCsv(allPages) : pagesToJson(allPages);
+    const { generateXlsxBuffer } = await import("./export/logbook-xlsx");
+    const buffer = await generateXlsxBuffer(allPages, pilotName);
+
+    const blob = new Blob([buffer.buffer as ArrayBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `bitacora-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
   }, []);
 
   const resolveActivePageConflict = useCallback(
@@ -818,7 +829,7 @@ export const useLogbookPageEditor = () => {
     logbooks,
     activeLogbookId,
     syncNow,
-    exportLocalData,
+    exportToExcel,
     resolveActivePageConflict,
     openPage,
     createPage,

@@ -5,41 +5,25 @@ import { useAuth } from "../../lib/auth-context";
 import { LogbookMetricChip } from "./logbook-metric-chip";
 import type { LogbookViewModel } from "../../lib/logbook-view-model";
 
-const downloadBlob = (content: string, filename: string, mimeType: string) => {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-};
-
 export function LogbookHeader({
   viewModel,
-  onExport
+  onExportExcel
 }: Readonly<{
   viewModel: LogbookViewModel;
-  onExport: (format: "csv" | "json") => Promise<string>;
+  onExportExcel: (pilotName?: string) => Promise<void>;
 }>) {
   const { user, logout } = useAuth();
   const [exporting, setExporting] = useState(false);
 
-  const handleExport = useCallback(async (format: "csv" | "json") => {
+  const handleExport = useCallback(async () => {
     if (exporting) return;
     setExporting(true);
     try {
-      const content = await onExport(format);
-      const date = new Date().toISOString().slice(0, 10);
-      if (format === "csv") {
-        downloadBlob(content, `bitacora-${date}.csv`, "text/csv;charset=utf-8");
-      } else {
-        downloadBlob(content, `bitacora-${date}.json`, "application/json");
-      }
+      await onExportExcel(user?.name ?? user?.email ?? undefined);
     } finally {
       setExporting(false);
     }
-  }, [exporting, onExport]);
+  }, [exporting, onExportExcel, user]);
 
   return (
     <header className="compact-header">
@@ -62,20 +46,11 @@ export function LogbookHeader({
           <button
             className="header-export-btn"
             disabled={exporting}
-            onClick={() => { void handleExport("csv"); }}
+            onClick={() => { void handleExport(); }}
             type="button"
-            title="Exportar como CSV"
+            title="Exportar bitácora como Excel (.xlsx)"
           >
-            {exporting ? "Exportando…" : "CSV"}
-          </button>
-          <button
-            className="header-export-btn"
-            disabled={exporting}
-            onClick={() => { void handleExport("json"); }}
-            type="button"
-            title="Exportar como JSON"
-          >
-            {exporting ? "Exportando…" : "JSON"}
+            {exporting ? "Exportando…" : "⬇ Excel"}
           </button>
           {user && (
             <div className="header-pilot">
@@ -100,3 +75,4 @@ export function LogbookHeader({
     </header>
   );
 }
+
