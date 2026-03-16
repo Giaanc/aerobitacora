@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import {
   syncResponseSchema,
   type LogbookPage,
@@ -6,13 +6,18 @@ import {
   type SyncRequest,
   type SyncResponse
 } from "@aerobitacora/shared";
-import { InMemorySyncStore } from "./sync.store";
+import type { ISyncStore } from "./sync-store.interface";
+import { SYNC_STORE } from "./sync-store.interface";
 
 @Injectable()
 export class SyncService {
-  private readonly store = new InMemorySyncStore();
+  private readonly store: ISyncStore;
 
-  public sync(request: SyncRequest): SyncResponse {
+  public constructor(@Inject(SYNC_STORE) store: ISyncStore) {
+    this.store = store;
+  }
+
+  public async sync(request: SyncRequest): Promise<SyncResponse> {
     const acceptedMutationIds: string[] = [];
     const rejectedMutations: SyncResponse["rejectedMutations"] = [];
 
@@ -25,7 +30,7 @@ export class SyncService {
         continue;
       }
 
-      if (!this.store.validateBaseRevision(mutation)) {
+      if (!(await this.store.validateBaseRevision(mutation))) {
         rejectedMutations.push({
           mutationId: mutation.mutationId,
           reason: "stale_base_revision"
@@ -42,26 +47,26 @@ export class SyncService {
           continue;
         }
 
-        this.store.applyPageUpsert(mutation.payload as LogbookPage, mutation.occurredAt);
+        await this.store.applyPageUpsert(mutation.payload as LogbookPage, mutation.occurredAt);
         acceptedMutationIds.push(mutation.mutationId);
         continue;
       }
 
-      this.store.applyPageDelete(
+      await this.store.applyPageDelete(
         mutation.entityId,
         (mutation.payload as SyncDeletePayload).deletedAt
       );
       acceptedMutationIds.push(mutation.mutationId);
     }
 
-    const serverRevision = this.store.getServerRevision();
+    const serverRevision = await this.store.getServerRevision();
 
     return syncResponseSchema.parse({
       acceptedMutationIds,
       rejectedMutations,
       pullCursor: serverRevision,
       serverRevision,
-      changes: this.store.getChangesSinceCursor(request.pullCursor)
+      changes: await this.store.getChangesSinceCursor(request.pullCursor)
     }) as SyncResponse;
   }
 }

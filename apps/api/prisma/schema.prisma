@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model SyncRevision {
+  id    Int @id @default(1)
+  value Int @default(0)
+
+  @@map("sync_revision")
+}
+
+model StoredPage {
+  id             String  @id
+  payload        Json
+  serverRevision String  @map("server_revision")
+  updatedAt      String  @map("updated_at")
+  deletedAt      String? @map("deleted_at")
+
+  @@map("stored_pages")
+}
+
+model ChangeLogEntry {
+  id         Int     @id @default(autoincrement())
+  revision   String
+  entityName String  @map("entity_name")
+  entityId   String  @map("entity_id")
+  changedAt  String  @map("changed_at")
+  deletedAt  String? @map("deleted_at")
+
+  @@index([revision])
+  @@map("sync_changelog")
+}

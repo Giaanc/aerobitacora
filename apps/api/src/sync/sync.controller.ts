@@ -11,7 +11,7 @@ export class SyncController {
   }
 
   @Post()
-  public sync(@Body() payload: unknown) {
+  public async sync(@Body() payload: unknown) {
     const parsedPayload = syncRequestSchema.safeParse(payload);
 
     if (!parsedPayload.success) {

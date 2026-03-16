@@ -4,13 +4,7 @@ import {
   type SyncResponse,
   type UtcTimestampString
 } from "@aerobitacora/shared";
-
-interface StoredPageRecord {
-  data: LogbookPage;
-  serverRevision: string;
-  updatedAt: UtcTimestampString;
-  deletedAt: UtcTimestampString | null;
-}
+import type { ISyncStore, StoredPageRecord } from "./sync-store.interface";
 
 interface ChangeLogRecord {
   revision: string;
@@ -20,16 +14,16 @@ interface ChangeLogRecord {
   deletedAt: UtcTimestampString | null;
 }
 
-export class InMemorySyncStore {
+export class InMemorySyncStore implements ISyncStore {
   private readonly pages = new Map<string, StoredPageRecord>();
   private readonly changeLog: ChangeLogRecord[] = [];
   private currentRevision = 0;
 
-  public getPage(pageId: string) {
+  public async getPage(pageId: string): Promise<StoredPageRecord | null> {
     return this.pages.get(pageId) ?? null;
   }
 
-  public applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString) {
+  public async applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString): Promise<string> {
     const revision = this.nextRevision();
 
     this.pages.set(page.id, {
@@ -50,7 +44,7 @@ export class InMemorySyncStore {
     return revision;
   }
 
-  public applyPageDelete(pageId: string, deletedAt: UtcTimestampString) {
+  public async applyPageDelete(pageId: string, deletedAt: UtcTimestampString): Promise<string> {
     const revision = this.nextRevision();
     const existing = this.pages.get(pageId);
 
@@ -74,11 +68,11 @@ export class InMemorySyncStore {
     return revision;
   }
 
-  public getServerRevision() {
+  public async getServerRevision(): Promise<string> {
     return String(this.currentRevision);
   }
 
-  public getChangesSinceCursor(pullCursor: string | null): SyncResponse["changes"] {
+  public async getChangesSinceCursor(pullCursor: string | null): Promise<SyncResponse["changes"]> {
     const currentCursor = pullCursor === null ? null : Number(pullCursor);
     const relevantChanges = currentCursor !== null && Number.isFinite(currentCursor)
       ? this.changeLog.filter((record) => Number(record.revision) > currentCursor)
@@ -115,7 +109,7 @@ export class InMemorySyncStore {
     };
   }
 
-  public validateBaseRevision(mutation: SyncMutation) {
+  public async validateBaseRevision(mutation: SyncMutation): Promise<boolean> {
     const existing = this.pages.get(mutation.entityId);
 
     if (mutation.operation === "upsert" && mutation.baseServerRevision === null) {
