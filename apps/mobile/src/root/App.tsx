@@ -2,12 +2,14 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useMobileAuth } from "../lib/use-mobile-auth";
 import { useMobileLogbookEditor } from "../lib/use-mobile-logbook-editor";
-import { HomeScreen } from "../screens/HomeScreen";
+import { MobileEditorContext } from "../navigation/MobileEditorContext";
+import { MobileAuthContext } from "../navigation/MobileAuthContext";
+import { AppNavigator } from "../navigation/AppNavigator";
 import { LoginScreen } from "../screens/LoginScreen";
 
 export default function App() {
   const { status: authStatus, user, error: authError, login, register, logout, getToken, getDeviceId } = useMobileAuth();
-  const state = useMobileLogbookEditor(getToken, getDeviceId);
+  const editorState = useMobileLogbookEditor(getToken, getDeviceId);
 
   if (authStatus === "loading") {
     return (
@@ -34,7 +36,11 @@ export default function App() {
   return (
     <>
       <StatusBar style="dark" />
-      <HomeScreen {...state} pilotName={user?.name ?? user?.email ?? null} onLogout={logout} />
+      <MobileAuthContext.Provider value={{ pilotName: user?.name ?? user?.email ?? null, onLogout: logout }}>
+        <MobileEditorContext.Provider value={editorState}>
+          <AppNavigator />
+        </MobileEditorContext.Provider>
+      </MobileAuthContext.Provider>
     </>
   );
 }
