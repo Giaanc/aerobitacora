@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, Inject, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
 interface RegisterBody {
@@ -15,7 +15,11 @@ interface LoginBody {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  private readonly authService: AuthService;
+
+  constructor(@Inject(AuthService) authService: AuthService) {
+    this.authService = authService;
+  }
 
   @Post('register')
   async register(@Body() body: RegisterBody) {

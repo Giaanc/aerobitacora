@@ -17,10 +17,16 @@ export interface AuthTokenResponse {
 
 @Injectable()
 export class AuthService {
+  private readonly pilotStore: IPilotStore;
+  private readonly jwtService: JwtService;
+
   constructor(
-    @Inject(PILOT_STORE) private readonly pilotStore: IPilotStore,
-    private readonly jwtService: JwtService,
-  ) {}
+    @Inject(PILOT_STORE) pilotStore: IPilotStore,
+    @Inject(JwtService) jwtService: JwtService,
+  ) {
+    this.pilotStore = pilotStore;
+    this.jwtService = jwtService;
+  }
 
   async register(
     email: string,

@@ -1,10 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import type { IPilotStore, StoredPilot } from './pilot-store.interface';
 
 @Injectable()
 export class PrismaPilotStore implements IPilotStore {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly prisma: PrismaService;
+
+  constructor(@Inject(PrismaService) prisma: PrismaService) {
+    this.prisma = prisma;
+  }
 
   async findByEmail(email: string): Promise<StoredPilot | null> {
     return this.prisma.pilot.findUnique({ where: { email } }) as Promise<StoredPilot | null>;
