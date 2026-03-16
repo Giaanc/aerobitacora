@@ -98,6 +98,7 @@ export const flightEntrySchema = z.object({
 
 export const logbookPageSchema = z.object({
   id: z.string().min(1),
+  logbookId: z.string().nullable().default(null),
   year: z.number().int().min(1900).max(2100),
   sheetNumber: z.number().int().positive(),
   bookNumber: z.number().int().positive().nullable(),
@@ -105,4 +106,12 @@ export const logbookPageSchema = z.object({
   previousTotals: numericTotalsSchema,
   transcribedPageTotals: numericTotalsSchema.optional(),
   entries: z.array(flightEntrySchema)
+});
+
+export const logbookSchema = z.object({
+  id: z.string().min(1),
+  pilotId: z.string().min(1),
+  title: z.string().min(1).max(100),
+  createdAt: z.string(),
+  updatedAt: z.string()
 });

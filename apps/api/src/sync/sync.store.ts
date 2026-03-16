@@ -1,14 +1,15 @@
 import {
+  type Logbook,
   type LogbookPage,
   type SyncMutation,
   type SyncResponse,
   type UtcTimestampString
 } from "@aerobitacora/shared";
-import type { ISyncStore, StoredPageRecord } from "./sync-store.interface";
+import type { ISyncStore, StoredLogbookRecord, StoredPageRecord } from "./sync-store.interface";
 
 interface ChangeLogRecord {
   revision: string;
-  entityName: "logbookPage";
+  entityName: "logbookPage" | "logbook";
   entityId: string;
   changedAt: UtcTimestampString;
   deletedAt: UtcTimestampString | null;
@@ -16,6 +17,7 @@ interface ChangeLogRecord {
 
 interface PilotState {
   pages: Map<string, StoredPageRecord>;
+  logbooks: Map<string, StoredLogbookRecord>;
   changeLog: ChangeLogRecord[];
 }
 
@@ -26,7 +28,7 @@ export class InMemorySyncStore implements ISyncStore {
   private getOrCreatePilotState(pilotId: string): PilotState {
     let state = this.pilotStates.get(pilotId);
     if (!state) {
-      state = { pages: new Map(), changeLog: [] };
+      state = { pages: new Map(), logbooks: new Map(), changeLog: [] };
       this.pilotStates.set(pilotId, state);
     }
     return state;
@@ -91,6 +93,44 @@ export class InMemorySyncStore implements ISyncStore {
     return revision;
   }
 
+  public async getLogbook(logbookId: string, pilotId: string): Promise<StoredLogbookRecord | null> {
+    return this.getOrCreatePilotState(pilotId).logbooks.get(logbookId) ?? null;
+  }
+
+  public async applyLogbookUpsert(
+    logbook: Logbook,
+    occurredAt: UtcTimestampString,
+    pilotId: string
+  ): Promise<void> {
+    const state = this.getOrCreatePilotState(pilotId);
+    state.logbooks.set(logbook.id, { data: logbook, updatedAt: occurredAt });
+    state.changeLog.push({
+      revision: this.nextRevision(),
+      entityName: "logbook",
+      entityId: logbook.id,
+      changedAt: occurredAt,
+      deletedAt: null
+    });
+  }
+
+  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<void> {
+    const state = this.getOrCreatePilotState(pilotId);
+    state.logbooks.delete(logbookId);
+    const now = new Date().toISOString() as UtcTimestampString;
+    state.changeLog.push({
+      revision: this.nextRevision(),
+      entityName: "logbook",
+      entityId: logbookId,
+      changedAt: now,
+      deletedAt: now
+    });
+  }
+
+  public async getLogbooksForPilot(pilotId: string): Promise<Logbook[]> {
+    const state = this.getOrCreatePilotState(pilotId);
+    return Array.from(state.logbooks.values()).map((r) => r.data);
+  }
+
   public async getServerRevision(): Promise<string> {
     return String(this.currentRevision);
   }
@@ -105,7 +145,10 @@ export class InMemorySyncStore implements ISyncStore {
       ? state.changeLog.filter((record) => Number(record.revision) > currentCursor)
       : state.changeLog;
 
-    const pageRecords = relevantChanges
+    const pageChanges = relevantChanges.filter((r) => r.entityName === "logbookPage");
+    const logbookChanges = relevantChanges.filter((r) => r.entityName === "logbook");
+
+    const pageRecords = pageChanges
       .filter((record) => record.deletedAt === null)
       .map((record) => state.pages.get(record.entityId))
       .filter((record): record is StoredPageRecord => {
@@ -128,15 +171,25 @@ export class InMemorySyncStore implements ISyncStore {
       )
     );
 
+    const logbooks = logbookChanges
+      .filter((r) => r.deletedAt === null)
+      .map((r) => state.logbooks.get(r.entityId)?.data)
+      .filter((l): l is Logbook => l !== undefined);
+
     return {
       pages: uniquePages,
       pageServerRevisions,
       entries,
-      deletedEntityIds
+      deletedEntityIds,
+      logbooks: Array.from(new Map(logbooks.map((l) => [l.id, l])).values())
     };
   }
 
   public async validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean> {
+    if (mutation.entityName === "logbook") {
+      return true;
+    }
+
     const existing = this.getOrCreatePilotState(pilotId).pages.get(mutation.entityId);
 
     if (mutation.operation === "upsert" && mutation.baseServerRevision === null) {

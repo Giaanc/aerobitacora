@@ -7,6 +7,7 @@ import {
 import {
   createEmptyEntry,
   type FlightEntry,
+  type Logbook,
   type LogbookPage,
   type NumericTotals
 } from "../domain/logbook";
@@ -177,6 +178,7 @@ export const createSampleLogbookPageInstance = (
   return validatePage({
     ...cloned,
     id: pageId,
+    logbookId: cloned.logbookId,
     entries: cloned.entries.map((entry, index) => ({
       ...entry,
       id: createEntityId("entry"),
@@ -196,6 +198,7 @@ export const createNextLogbookPage = (
 
   return validatePage({
     id: pageId,
+    logbookId: sourcePage.logbookId,
     year: sourcePage.year,
     sheetNumber: sourcePage.sheetNumber + 1,
     bookNumber: sourcePage.bookNumber,
@@ -205,3 +208,15 @@ export const createNextLogbookPage = (
     entries: []
   });
 };
+
+export const createLogbook = (input: {
+  title: string;
+  pilotId: string;
+  now: UtcTimestampString;
+}): Logbook => ({
+  id: createEntityId("logbook"),
+  pilotId: input.pilotId,
+  title: input.title,
+  createdAt: input.now,
+  updatedAt: input.now
+});

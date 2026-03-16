@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import type { LogbookPage, SyncMutation, SyncResponse, UtcTimestampString } from "@aerobitacora/shared";
+import type { Logbook, LogbookPage, SyncMutation, SyncResponse, UtcTimestampString } from "@aerobitacora/shared";
 import { PrismaService } from "../database/prisma.service";
-import type { ISyncStore, StoredPageRecord } from "./sync-store.interface";
+import type { ISyncStore, StoredLogbookRecord, StoredPageRecord } from "./sync-store.interface";
 
 @Injectable()
 export class PrismaSyncStore implements ISyncStore {
@@ -39,12 +39,14 @@ export class PrismaSyncStore implements ISyncStore {
         create: {
           id: page.id,
           pilotId,
+          logbookId: page.logbookId ?? null,
           payload: JSON.parse(JSON.stringify(page)),
           serverRevision: revision,
           updatedAt: occurredAt,
           deletedAt: null
         },
         update: {
+          logbookId: page.logbookId ?? null,
           payload: JSON.parse(JSON.stringify(page)),
           serverRevision: revision,
           updatedAt: occurredAt,
@@ -107,6 +109,47 @@ export class PrismaSyncStore implements ISyncStore {
     return revision;
   }
 
+  public async getLogbook(logbookId: string, pilotId: string): Promise<StoredLogbookRecord | null> {
+    const row = await this.prisma.logbook.findFirst({ where: { id: logbookId, pilotId } });
+    if (!row) return null;
+    return {
+      data: { id: row.id, pilotId: row.pilotId, title: row.title, createdAt: row.createdAt, updatedAt: row.updatedAt },
+      updatedAt: row.updatedAt as UtcTimestampString
+    };
+  }
+
+  public async applyLogbookUpsert(
+    logbook: Logbook,
+    occurredAt: UtcTimestampString,
+    pilotId: string
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.logbook.upsert({
+        where: { id: logbook.id },
+        create: { id: logbook.id, pilotId, title: logbook.title, createdAt: occurredAt, updatedAt: occurredAt },
+        update: { title: logbook.title, updatedAt: occurredAt }
+      }),
+      this.prisma.changeLogEntry.create({
+        data: { pilotId, revision: await this.currentRevisionString(), entityName: "logbook", entityId: logbook.id, changedAt: occurredAt, deletedAt: null }
+      })
+    ]);
+  }
+
+  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<void> {
+    const now = new Date().toISOString();
+    await this.prisma.$transaction([
+      this.prisma.logbook.deleteMany({ where: { id: logbookId, pilotId } }),
+      this.prisma.changeLogEntry.create({
+        data: { pilotId, revision: await this.currentRevisionString(), entityName: "logbook", entityId: logbookId, changedAt: now, deletedAt: now }
+      })
+    ]);
+  }
+
+  public async getLogbooksForPilot(pilotId: string): Promise<Logbook[]> {
+    const rows = await this.prisma.logbook.findMany({ where: { pilotId } });
+    return rows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+  }
+
   public async getServerRevision(): Promise<string> {
     const row = await this.prisma.syncRevision.findUnique({ where: { id: 1 } });
     return String(row?.value ?? 0);
@@ -132,34 +175,42 @@ export class PrismaSyncStore implements ISyncStore {
       ? relevantChanges.filter((r) => Number(r.revision) > cursorValue)
       : relevantChanges;
 
-    const upsertedEntityIds = new Set(
-      filtered.filter((r) => r.deletedAt === null).map((r) => r.entityId)
+    const pageChanges = filtered.filter((r) => r.entityName === "logbookPage");
+    const logbookChanges = filtered.filter((r) => r.entityName === "logbook");
+
+    const upsertedPageIds = new Set(
+      pageChanges.filter((r) => r.deletedAt === null).map((r) => r.entityId)
+    );
+    const upsertedLogbookIds = new Set(
+      logbookChanges.filter((r) => r.deletedAt === null).map((r) => r.entityId)
     );
     const deletedEntityIds = Array.from(
       new Set(filtered.filter((r) => r.deletedAt !== null).map((r) => r.entityId))
     );
 
-    const pageRows = upsertedEntityIds.size > 0
+    const pageRows = upsertedPageIds.size > 0
       ? await this.prisma.storedPage.findMany({
-          where: { id: { in: Array.from(upsertedEntityIds) }, pilotId, deletedAt: null }
+          where: { id: { in: Array.from(upsertedPageIds) }, pilotId, deletedAt: null }
         })
       : [];
 
-    const uniquePages = pageRows.map((r) => r.payload as unknown as LogbookPage);
-    const pageServerRevisions = Object.fromEntries(
-      pageRows.map((r) => [r.id, r.serverRevision])
-    );
-    const entries = uniquePages.flatMap((page) => page.entries);
+    const logbookRows = upsertedLogbookIds.size > 0
+      ? await this.prisma.logbook.findMany({ where: { id: { in: Array.from(upsertedLogbookIds) }, pilotId } })
+      : [];
 
-    return {
-      pages: uniquePages,
-      pageServerRevisions,
-      entries,
-      deletedEntityIds
-    };
+    const uniquePages = pageRows.map((r) => r.payload as unknown as LogbookPage);
+    const pageServerRevisions = Object.fromEntries(pageRows.map((r) => [r.id, r.serverRevision]));
+    const entries = uniquePages.flatMap((page) => page.entries);
+    const logbooks: Logbook[] = logbookRows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+
+    return { pages: uniquePages, pageServerRevisions, entries, deletedEntityIds, logbooks };
   }
 
   public async validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean> {
+    if (mutation.entityName === "logbook") {
+      return true;
+    }
+
     const existing = await this.prisma.storedPage.findFirst({
       where: { id: mutation.entityId, pilotId },
       select: { serverRevision: true }
@@ -181,5 +232,9 @@ export class PrismaSyncStore implements ISyncStore {
       update: { value: { increment: 1 } }
     });
     return String(row.value);
+  }
+
+  private async currentRevisionString(): Promise<string> {
+    return this.getServerRevision();
   }
 }

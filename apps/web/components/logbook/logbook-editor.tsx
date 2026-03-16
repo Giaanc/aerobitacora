@@ -5,6 +5,7 @@ import { LogbookHeader } from "./logbook-header";
 import { LogbookConflictPanel } from "./logbook-conflict-panel";
 import { LogbookEntryEditor } from "./logbook-entry-editor";
 import { LogbookPageMetadataEditor } from "./logbook-page-metadata-editor";
+import { LogbookSelector } from "./logbook-selector";
 import { LogbookSheetManager } from "./logbook-sheet-manager";
 import { LogbookShell } from "./logbook-shell";
 import { LogbookTable } from "./logbook-table";
@@ -82,6 +83,14 @@ export function LogbookEditor() {
               syncOverview={editor.syncOverview}
               viewModel={editor.viewModel}
             />
+            {editor.logbooks.length > 0 && (
+              <LogbookSelector
+                logbooks={editor.logbooks}
+                activeLogbookId={editor.activeLogbookId}
+                onSelectLogbook={(id) => { void editor.selectLogbook(id); }}
+                onCreateLogbook={(title) => { void editor.createNewLogbook(title); }}
+              />
+            )}
             <LogbookSheetManager
               activePageConflict={editor.activePageConflict}
               activePageId={editor.activePageId}

@@ -4,6 +4,7 @@ import {
   buildLogbookPageSummary,
   calculatePageRollups,
   createEntryDraft,
+  createLogbook,
   createNextLogbookPage,
   createSampleLogbookPageInstance,
   createUtcTimestamp,
@@ -62,6 +63,9 @@ export const useLogbookPageEditor = () => {
   const pageSource = useLogbookDataStore((s) => s.pageSource);
   const lastSavedAt = useLogbookDataStore((s) => s.lastSavedAt);
 
+  const logbooks = useLogbookDataStore((s) => s.logbooks);
+  const activeLogbookId = useLogbookDataStore((s) => s.activeLogbookId);
+
   const saveState = useSaveStore((s) => s.saveState);
   const editRevision = useSaveStore((s) => s.editRevision);
   const errorMessage = useSaveStore((s) => s.errorMessage);
@@ -72,7 +76,8 @@ export const useLogbookPageEditor = () => {
 
   // ── Store action shortcuts ───────────────────────────────────────────────
   const { setStatus, setPages, setPage, setActivePageId, setSelectedEntryId,
-    setPageSource, setLastSavedAt, resetPageView } = useLogbookDataStore.getState();
+    setPageSource, setLastSavedAt, resetPageView,
+    setLogbooks, setActiveLogbookId } = useLogbookDataStore.getState();
   const { setSaveState, setErrorMessage, markDirty: _markDirtyAction } = useSaveStore.getState();
   const { setSyncOverview, setActivePageConflict, setIsResolvingConflict } = useSyncStore.getState();
 
@@ -348,10 +353,14 @@ export const useLogbookPageEditor = () => {
 
         const summaries = await repository.listPages();
         const repositorySyncOverview = await repository.getSyncOverview();
+        const storedLogbooks = await repository.listLogbooks();
+        const storedActiveLogbookId = await repository.getActiveLogbookId();
 
         if (cancelled) return;
 
         setSyncOverview(repositorySyncOverview);
+        setLogbooks(storedLogbooks);
+        setActiveLogbookId(storedActiveLogbookId);
 
         if (summaries.length === 0) {
           const seededAt = createUtcTimestamp();
@@ -688,6 +697,34 @@ export const useLogbookPageEditor = () => {
   }, [refreshSyncOverview, syncRepository,
     setPages, setPage, setActivePageId, setSelectedEntryId, setSaveState, setPageSource, setLastSavedAt, setErrorMessage]);
 
+  const selectLogbook = useCallback(
+    async (logbookId: string) => {
+      const repository = repositoryRef.current;
+      if (!repository) return;
+
+      await repository.setActiveLogbookId(logbookId);
+      setActiveLogbookId(logbookId);
+    },
+    [setActiveLogbookId]
+  );
+
+  const createNewLogbook = useCallback(
+    async (title: string) => {
+      const repository = repositoryRef.current;
+      if (!repository) return;
+
+      const pilotId = useLogbookDataStore.getState().activeLogbookId ?? "local";
+      const now = createUtcTimestamp();
+      const logbook = createLogbook({ title, pilotId, now });
+      await repository.saveLogbook(logbook);
+      await repository.setActiveLogbookId(logbook.id);
+      const nextLogbooks = await repository.listLogbooks();
+      setLogbooks(nextLogbooks);
+      setActiveLogbookId(logbook.id);
+    },
+    [setLogbooks, setActiveLogbookId]
+  );
+
   const syncNow = useCallback(async () => syncRepository(), [syncRepository]);
 
   const exportLocalData = useCallback(async (format: "csv" | "json"): Promise<string> => {
@@ -778,6 +815,8 @@ export const useLogbookPageEditor = () => {
     errorMessage,
     isResolvingConflict,
     syncOverview,
+    logbooks,
+    activeLogbookId,
     syncNow,
     exportLocalData,
     resolveActivePageConflict,
@@ -789,6 +828,8 @@ export const useLogbookPageEditor = () => {
     addEntry,
     applyEntryPatch,
     applyPageMetadataPatch,
-    deleteSelectedEntry
+    deleteSelectedEntry,
+    selectLogbook,
+    createNewLogbook
   };
 };

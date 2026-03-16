@@ -3,10 +3,12 @@ import {
   buildLogbookPageSummary,
   cloneLogbookPage,
   createEntityId,
+  createLogbook,
   createUtcTimestamp,
   sortLogbookPageSummaries,
   syncResponseSchema,
   type LocalLogbookRepository,
+  type Logbook,
   type LogbookPageConflict,
   type LogbookPageConflictResolution,
   type LogbookPage,
@@ -40,6 +42,14 @@ type StoredPageConflict =
       type: "remote-delete";
       localServerRevision: string | null;
     };
+
+interface StoredLogbook {
+  id: string;
+  title: string;
+  pilotId: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 interface StoredLogbookPage {
   id: string;
@@ -84,7 +94,8 @@ const SETTINGS_KEYS = {
   pullCursor: "pullCursor",
   lastSyncAt: "lastSyncAt",
   lastSyncError: "lastSyncError",
-  status: "status"
+  status: "status",
+  activeLogbookId: "activeLogbookId"
 } as const;
 
 const DEFAULT_SYNC_STATUS: BrowserRepositorySyncStatus = "idle";
@@ -93,6 +104,7 @@ class AeroBitacoraDexieDatabase extends Dexie {
   public pages!: Table<StoredLogbookPage, string>;
   public deleteTombstones!: Table<StoredDeleteTombstone, string>;
   public settings!: Table<StoredRepositorySetting, string>;
+  public logbooks!: Table<StoredLogbook, string>;
 
   public constructor() {
     super("aerobitacora");
@@ -105,6 +117,13 @@ class AeroBitacoraDexieDatabase extends Dexie {
       pages: "id, year, sheetNumber, updatedAt, syncState",
       deleteTombstones: "entityId, deletedAt, syncState",
       settings: "key"
+    });
+
+    this.version(3).stores({
+      pages: "id, year, sheetNumber, updatedAt, syncState",
+      deleteTombstones: "entityId, deletedAt, syncState",
+      settings: "key",
+      logbooks: "id, pilotId, updatedAt"
     });
   }
 }
@@ -337,6 +356,37 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
     };
   }
 
+  public async listLogbooks(): Promise<Logbook[]> {
+    const rows = await database.logbooks.toArray();
+    return rows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+  }
+
+  public async getActiveLogbookId(): Promise<string | null> {
+    return this.getSetting(SETTINGS_KEYS.activeLogbookId);
+  }
+
+  public async setActiveLogbookId(logbookId: string): Promise<void> {
+    await this.writeSettings({ [SETTINGS_KEYS.activeLogbookId]: logbookId });
+  }
+
+  public async ensureDefaultLogbook(pilotId: string): Promise<Logbook> {
+    const existing = await database.logbooks.toArray();
+    if (existing.length > 0) {
+       
+      const first = existing[0]!;
+      return { id: first.id, pilotId: first.pilotId, title: first.title, createdAt: first.createdAt, updatedAt: first.updatedAt };
+    }
+    const now = createUtcTimestamp();
+    const logbook = createLogbook({ title: "Mi Bitácora", pilotId, now });
+    await database.logbooks.put(logbook);
+    await this.writeSettings({ [SETTINGS_KEYS.activeLogbookId]: logbook.id });
+    return logbook;
+  }
+
+  public async saveLogbook(logbook: Logbook): Promise<void> {
+    await database.logbooks.put({ ...logbook });
+  }
+
   // apiBaseUrl kept for interface compatibility but unused — sync goes through
   // the Next.js BFF proxy at /api/sync which injects the httpOnly JWT server-side.
   public async syncWithServer(_apiBaseUrl?: string): Promise<BrowserRepositorySyncOverview> {
@@ -439,6 +489,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
       database.pages,
       database.deleteTombstones,
       database.settings,
+      database.logbooks,
       async () => {
         const appliedAt = createUtcTimestamp();
 
@@ -597,6 +648,10 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
         const hasNonConflictRejections = response.rejectedMutations.some(
           (rejection) => rejection.reason !== "stale_base_revision"
         );
+
+        for (const logbook of (response.changes.logbooks ?? [])) {
+          await database.logbooks.put({ id: logbook.id, pilotId: logbook.pilotId, title: logbook.title, createdAt: logbook.createdAt, updatedAt: logbook.updatedAt });
+        }
 
         await this.writeSettings({
           [SETTINGS_KEYS.pullCursor]: response.pullCursor,

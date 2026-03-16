@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { LogbookPage, LogbookPageSummary } from "@aerobitacora/shared";
+import type { Logbook, LogbookPage, LogbookPageSummary } from "@aerobitacora/shared";
 
 export type LogbookEditorStatus = "loading" | "ready" | "error";
 export type LogbookPageSource = "local" | "seed";
@@ -19,6 +19,8 @@ interface LogbookDataState {
   selectedEntryId: string | null;
   pageSource: LogbookPageSource;
   lastSavedAt: string | null;
+  logbooks: Logbook[];
+  activeLogbookId: string | null;
 }
 
 interface LogbookDataActions {
@@ -30,6 +32,8 @@ interface LogbookDataActions {
   setPageSource: (source: LogbookPageSource) => void;
   setLastSavedAt: (ts: string | null) => void;
   resetPageView: () => void;
+  setLogbooks: (logbooks: Logbook[]) => void;
+  setActiveLogbookId: (id: string | null) => void;
 }
 
 export const useLogbookDataStore = create<LogbookDataState & LogbookDataActions>((set) => ({
@@ -40,6 +44,8 @@ export const useLogbookDataStore = create<LogbookDataState & LogbookDataActions>
   selectedEntryId: null,
   pageSource: "seed",
   lastSavedAt: null,
+  logbooks: [],
+  activeLogbookId: null,
 
   setStatus: (status) => set({ status }),
   setPages: (pages) => set({ pages }),
@@ -55,5 +61,7 @@ export const useLogbookDataStore = create<LogbookDataState & LogbookDataActions>
   setPageSource: (pageSource) => set({ pageSource }),
   setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
   resetPageView: () =>
-    set({ page: null, activePageId: null, selectedEntryId: null, lastSavedAt: null })
+    set({ page: null, activePageId: null, selectedEntryId: null, lastSavedAt: null }),
+  setLogbooks: (logbooks) => set({ logbooks }),
+  setActiveLogbookId: (activeLogbookId) => set({ activeLogbookId })
 }));

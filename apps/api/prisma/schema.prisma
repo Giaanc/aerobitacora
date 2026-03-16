@@ -16,15 +16,32 @@ model SyncRevision {
 model StoredPage {
   id             String  @id
   pilotId        String  @map("pilot_id")
+  logbookId      String? @map("logbook_id")
   payload        Json
   serverRevision String  @map("server_revision")
   updatedAt      String  @map("updated_at")
   deletedAt      String? @map("deleted_at")
 
-  pilot Pilot @relation(fields: [pilotId], references: [id])
+  pilot   Pilot    @relation(fields: [pilotId], references: [id])
+  logbook Logbook? @relation(fields: [logbookId], references: [id])
 
   @@index([pilotId])
+  @@index([logbookId])
   @@map("stored_pages")
+}
+
+model Logbook {
+  id        String @id
+  pilotId   String @map("pilot_id")
+  title     String
+  createdAt String @map("created_at")
+  updatedAt String @map("updated_at")
+
+  pilot Pilot        @relation(fields: [pilotId], references: [id])
+  pages StoredPage[]
+
+  @@index([pilotId])
+  @@map("logbooks")
 }
 
 model ChangeLogEntry {
@@ -52,6 +69,7 @@ model Pilot {
   updatedAt     String  @map("updated_at")
 
   pages            StoredPage[]
+  logbooks         Logbook[]
   changeLogEntries ChangeLogEntry[]
 
   @@map("pilots")

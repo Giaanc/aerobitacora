@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   syncResponseSchema,
+  type Logbook,
   type LogbookPage,
   type SyncDeletePayload,
   type SyncRequest,
@@ -22,7 +23,7 @@ export class SyncService {
     const rejectedMutations: SyncResponse["rejectedMutations"] = [];
 
     for (const mutation of request.mutations) {
-      if (mutation.entityName !== "logbookPage") {
+      if (mutation.entityName === "flightEntry") {
         rejectedMutations.push({
           mutationId: mutation.mutationId,
           reason: "unsupported_entity_in_v1"
@@ -38,15 +39,27 @@ export class SyncService {
         continue;
       }
 
-      if (mutation.operation === "upsert") {
-        if (!("id" in mutation.payload) || mutation.payload.id !== mutation.entityId) {
+      if (!("id" in mutation.payload) || mutation.payload.id !== mutation.entityId) {
+        if (mutation.operation !== "delete") {
           rejectedMutations.push({
             mutationId: mutation.mutationId,
             reason: "entity_id_payload_mismatch"
           });
           continue;
         }
+      }
 
+      if (mutation.entityName === "logbook") {
+        if (mutation.operation === "upsert") {
+          await this.store.applyLogbookUpsert(mutation.payload as Logbook, mutation.occurredAt, pilotId);
+        } else {
+          await this.store.applyLogbookDelete(mutation.entityId, pilotId);
+        }
+        acceptedMutationIds.push(mutation.mutationId);
+        continue;
+      }
+
+      if (mutation.operation === "upsert") {
         await this.store.applyPageUpsert(mutation.payload as LogbookPage, mutation.occurredAt, pilotId);
         acceptedMutationIds.push(mutation.mutationId);
         continue;
