@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "expo start",
     "build": "expo export --platform web --output-dir dist",
+    "lint": "eslint src --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist .expo"
   },
@@ -22,6 +23,7 @@
     "react-native-web": "^0.21.2"
   },
   "devDependencies": {
+    "@aerobitacora/config": "workspace:*",
     "@babel/core": "^7.28.5",
     "@types/react": "^19.2.2",
     "rimraf": "^6.0.1",

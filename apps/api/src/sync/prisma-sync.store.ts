@@ -83,7 +83,7 @@ export class PrismaSyncStore implements ISyncStore {
             updatedAt: deletedAt,
             serverRevision: revision
           }
-        }) as any
+        }) as unknown as Parameters<typeof this.prisma.$transaction>[0][number]
       );
     }
 

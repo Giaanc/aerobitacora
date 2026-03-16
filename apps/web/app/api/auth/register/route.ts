@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 const API_BASE = (process.env.API_BASE_URL ?? "http://localhost:3001").trim();
 const SEVEN_DAYS = 7 * 24 * 60 * 60;

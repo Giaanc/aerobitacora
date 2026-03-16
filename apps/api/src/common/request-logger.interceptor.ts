@@ -5,7 +5,8 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from "@nestjs/common";
-import { Observable, tap } from "rxjs";
+import { tap } from "rxjs";
+import { Observable } from "rxjs";
 
 interface HttpRequest {
   method: string;

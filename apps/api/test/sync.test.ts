@@ -9,7 +9,7 @@ import {
 } from "@aerobitacora/shared";
 import { createApp } from "../src/app.factory";
 
-const jsonHeaders = {
+const _jsonHeaders = {
   "content-type": "application/json"
 };
 

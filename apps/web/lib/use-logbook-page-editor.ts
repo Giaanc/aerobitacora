@@ -456,6 +456,7 @@ export const useLogbookPageEditor = () => {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-once effect; syncRepository is stable
   }, []);
 
   useEffect(() => {

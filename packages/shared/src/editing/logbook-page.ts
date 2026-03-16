@@ -6,9 +6,6 @@ import {
 } from "../domain/common";
 import {
   createEmptyEntry,
-  createEmptyCategoryMinutes,
-  createEmptyConditionMinutes,
-  createEmptyRoleMinutes,
   type FlightEntry,
   type LogbookPage,
   type NumericTotals
@@ -192,7 +189,7 @@ export const createSampleLogbookPageInstance = (
 
 export const createNextLogbookPage = (
   sourcePage: LogbookPage,
-  now: UtcTimestampString
+  _now: UtcTimestampString
 ): LogbookPage => {
   const pageId = createEntityId("page");
   const cumulativeTotals = calculatePageRollups(sourcePage).cumulative;
