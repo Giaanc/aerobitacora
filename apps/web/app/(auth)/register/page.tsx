@@ -8,11 +8,13 @@ const ERROR_LABELS: Record<string, string> = {
   email_already_registered: "Este correo ya está registrado. Intenta iniciar sesión.",
   email_and_password_required: "El correo y la contraseña son requeridos.",
   register_failed: "Error al crear la cuenta. Intenta de nuevo.",
-  upstream_unreachable: "No se puede conectar con el servidor. Intenta más tarde."
+  upstream_unreachable: "No se puede conectar con el servidor. Intenta más tarde.",
+  passwords_mismatch: "Las contraseñas no coinciden.",
+  password_too_short: "La contraseña debe tener al menos 8 caracteres."
 };
 
 function label(code: string) {
-  return ERROR_LABELS[code] ?? "Error inesperado. Intenta de nuevo.";
+  return ERROR_LABELS[code] ?? code;
 }
 
 export default function RegisterPage() {
@@ -27,11 +29,11 @@ export default function RegisterPage() {
     const confirm = form.get("confirm") as string;
 
     if (password !== confirm) {
-      setError("Las contraseñas no coinciden.");
+      setError("passwords_mismatch");
       return;
     }
     if (password.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.");
+      setError("password_too_short");
       return;
     }
 

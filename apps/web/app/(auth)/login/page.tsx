@@ -12,7 +12,7 @@ const ERROR_LABELS: Record<string, string> = {
 };
 
 function label(code: string) {
-  return ERROR_LABELS[code] ?? "Error inesperado. Intenta de nuevo.";
+  return ERROR_LABELS[code] ?? code;
 }
 
 export default function LoginPage() {
