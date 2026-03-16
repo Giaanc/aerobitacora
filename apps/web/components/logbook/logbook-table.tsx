@@ -38,8 +38,10 @@ export function LogbookTable({
   lastSavedAt,
   onAddEntry,
   onSelectEntry,
+  onToggleSidebar,
   saveState,
   selectedEntryId,
+  sidebarOpen = true,
   syncOverview,
   viewModel
 }: Readonly<{
@@ -47,8 +49,10 @@ export function LogbookTable({
   lastSavedAt: string | null;
   onAddEntry: () => void;
   onSelectEntry: (entryId: string) => void;
+  onToggleSidebar?: () => void;
   saveState: "idle" | "dirty" | "saving" | "saved" | "error";
   selectedEntryId: string | null;
+  sidebarOpen?: boolean;
   syncOverview: LogbookSyncOverview | null;
   viewModel: LogbookViewModel;
 }>) {
@@ -76,6 +80,17 @@ export function LogbookTable({
             Nueva entrada
           </button>
           <span className="section-badge">{viewModel.rows.length} movimientos</span>
+          {onToggleSidebar && (
+            <button
+              aria-label={sidebarOpen ? "Ocultar panel lateral" : "Mostrar panel lateral"}
+              className="sidebar-toggle-btn"
+              onClick={onToggleSidebar}
+              title={sidebarOpen ? "Ocultar panel" : "Mostrar panel"}
+              type="button"
+            >
+              {sidebarOpen ? "▶" : "◀"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -160,6 +175,41 @@ export function LogbookTable({
               </tr>
             )}
           </tbody>
+          <tfoot>
+            {viewModel.tableFooter.map((totalsRow) => (
+              <tr key={totalsRow.label}>
+                <td className="tfoot-label" colSpan={2}>
+                  {totalsRow.label}
+                </td>
+                <td />
+                <td />
+                <td className="cell-mono">{totalsRow.total}</td>
+                {totalsRow.categoryCells.map((cell) => (
+                  <td className="cell-mono" key={cell.key}>
+                    {cell.value}
+                  </td>
+                ))}
+                <td className="cell-mono">{totalsRow.landingsDia}</td>
+                <td className="cell-mono">{totalsRow.landingsNoche}</td>
+                {totalsRow.conditionCells.map((cell) => (
+                  <td className="cell-mono" key={cell.key}>
+                    {cell.value}
+                  </td>
+                ))}
+                <td className="cell-mono">{totalsRow.approachesCount}</td>
+                <td />
+                <td className="cell-mono">{totalsRow.simulator}</td>
+                <td className="cell-mono">{totalsRow.crossCountry}</td>
+                <td className="cell-mono">{totalsRow.solo}</td>
+                {totalsRow.roleCells.map((cell) => (
+                  <td className="cell-mono" key={cell.key}>
+                    {cell.value}
+                  </td>
+                ))}
+                <td />
+              </tr>
+            ))}
+          </tfoot>
         </table>
       </div>
     </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { LogbookHeader } from "./logbook-header";
 import { LogbookConflictPanel } from "./logbook-conflict-panel";
 import { LogbookEntryEditor } from "./logbook-entry-editor";
@@ -12,6 +13,7 @@ import { useLogbookPageEditor } from "../../lib/use-logbook-page-editor";
 
 export function LogbookEditor() {
   const editor = useLogbookPageEditor();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   if (editor.status === "loading") {
     return (
@@ -44,6 +46,7 @@ export function LogbookEditor() {
     <main className="page-shell">
       <LogbookShell
         header={<LogbookHeader viewModel={editor.viewModel} />}
+        sidebarOpen={sidebarOpen}
         aside={
           <div className="sidebar-stack">
             <LogbookConflictPanel
@@ -109,8 +112,10 @@ export function LogbookEditor() {
             lastSavedAt={editor.lastSavedAt}
             onAddEntry={editor.addEntry}
             onSelectEntry={editor.selectEntry}
+            onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
             saveState={editor.saveState}
             selectedEntryId={editor.selectedEntry?.id ?? null}
+            sidebarOpen={sidebarOpen}
             syncOverview={editor.syncOverview}
             viewModel={editor.viewModel}
           />

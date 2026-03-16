@@ -57,6 +57,9 @@ a {
 
 .page-shell {
   position: relative;
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
   padding: 18px 16px 40px;
 }
 
@@ -221,6 +224,102 @@ a {
   box-shadow: 0 10px 20px rgba(23, 49, 62, 0.1);
 }
 
+/* ─── Compact operational header ──────────────────────────────────── */
+.compact-header {
+  background: linear-gradient(180deg, var(--background-glow), var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  padding: 12px 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.compact-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.compact-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.brand-indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #e5c070, var(--gold));
+  box-shadow: 0 0 0 3px rgba(149, 114, 59, 0.18);
+}
+
+.brand-name {
+  font-family: var(--font-display), serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.03em;
+}
+
+.brand-divider {
+  color: var(--line-strong);
+  font-size: 0.78rem;
+}
+
+.brand-context {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.compact-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.compact-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(23, 49, 62, 0.08);
+}
+
+.compact-stat-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.compact-stat-value {
+  font-family: var(--font-mono), monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.compact-metrics {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* ─────────────────────────────────────────────────────────────────── */
+
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -267,6 +366,10 @@ a {
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 14px;
   align-items: start;
+}
+
+.layout-grid.sidebar-hidden {
+  grid-template-columns: 1fr;
 }
 
 .layout-grid > *,
@@ -346,7 +449,7 @@ a {
   overflow-x: auto;
   width: 100%;
   max-width: 100%;
-  max-height: min(62vh, 760px);
+  max-height: calc(100vh - 250px);
   border-radius: 18px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.45);
@@ -395,6 +498,54 @@ a {
 
 .logbook-table tbody tr:hover td {
   background: rgba(15, 107, 115, 0.08);
+}
+
+.sidebar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.7rem;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: rgba(15, 107, 115, 0.22);
+}
+
+.logbook-table tfoot td {
+  background: #e8ddc9;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-top: 2px solid rgba(19, 79, 88, 0.18);
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.logbook-table tfoot tr:not(:first-child) td {
+  background: #ddd0bb;
+  border-top: 1px solid rgba(19, 79, 88, 0.1);
+}
+
+.tfoot-label {
+  font-family: var(--font-mono), monospace;
+  white-space: nowrap;
+  color: var(--accent-strong);
+  text-align: left !important;
 }
 
 .row-clickable,
