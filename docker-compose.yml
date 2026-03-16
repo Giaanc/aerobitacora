@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aerobitacora
+      POSTGRES_PASSWORD: aerobitacora
+      POSTGRES_DB: aerobitacora
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aerobitacora"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgresql://aerobitacora:aerobitacora@db:5432/aerobitacora
+      PORT: "3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
