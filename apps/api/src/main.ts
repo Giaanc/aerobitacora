@@ -12,14 +12,14 @@ async function bootstrap() {
   const logger = new Logger("Bootstrap");
   logger.log(`Application listening on port ${port}`);
   if (hasDatabaseUrl) {
-    logger.log("Persistence mode: prisma/postgresql");
+    logger.log("Persistence mode: prisma/sqlite");
     return;
   }
 
   logger.warn(
     "DATABASE_URL is not set; using in-memory auth/sync stores. Accounts and remote data reset when the API restarts."
   );
-  logger.warn("Create apps/api/.env from apps/api/.env.example and point it to PostgreSQL for persistence.");
+  logger.warn("Create apps/api/.env from apps/api/.env.example and set DATABASE_URL to a SQLite file path for persistence.");
 }
 
 void bootstrap();
