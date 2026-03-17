@@ -101,29 +101,33 @@ export class InMemorySyncStore implements ISyncStore {
     logbook: Logbook,
     occurredAt: UtcTimestampString,
     pilotId: string
-  ): Promise<void> {
+  ): Promise<string> {
+    const revision = this.nextRevision();
     const state = this.getOrCreatePilotState(pilotId);
     state.logbooks.set(logbook.id, { data: logbook, updatedAt: occurredAt });
     state.changeLog.push({
-      revision: this.nextRevision(),
+      revision,
       entityName: "logbook",
       entityId: logbook.id,
       changedAt: occurredAt,
       deletedAt: null
     });
+    return revision;
   }
 
-  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<void> {
+  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<string> {
+    const revision = this.nextRevision();
     const state = this.getOrCreatePilotState(pilotId);
     state.logbooks.delete(logbookId);
     const now = new Date().toISOString() as UtcTimestampString;
     state.changeLog.push({
-      revision: this.nextRevision(),
+      revision,
       entityName: "logbook",
       entityId: logbookId,
       changedAt: now,
       deletedAt: now
     });
+    return revision;
   }
 
   public async getLogbooksForPilot(pilotId: string): Promise<Logbook[]> {

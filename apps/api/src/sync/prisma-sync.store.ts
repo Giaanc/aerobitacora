@@ -122,7 +122,9 @@ export class PrismaSyncStore implements ISyncStore {
     logbook: Logbook,
     occurredAt: UtcTimestampString,
     pilotId: string
-  ): Promise<void> {
+  ): Promise<string> {
+    const revision = await this.nextRevision();
+
     await this.prisma.$transaction([
       this.prisma.logbook.upsert({
         where: { id: logbook.id },
@@ -130,19 +132,25 @@ export class PrismaSyncStore implements ISyncStore {
         update: { title: logbook.title, updatedAt: occurredAt }
       }),
       this.prisma.changeLogEntry.create({
-        data: { pilotId, revision: await this.currentRevisionString(), entityName: "logbook", entityId: logbook.id, changedAt: occurredAt, deletedAt: null }
+        data: { pilotId, revision, entityName: "logbook", entityId: logbook.id, changedAt: occurredAt, deletedAt: null }
       })
     ]);
+
+    return revision;
   }
 
-  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<void> {
+  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<string> {
+    const revision = await this.nextRevision();
     const now = new Date().toISOString();
+
     await this.prisma.$transaction([
       this.prisma.logbook.deleteMany({ where: { id: logbookId, pilotId } }),
       this.prisma.changeLogEntry.create({
-        data: { pilotId, revision: await this.currentRevisionString(), entityName: "logbook", entityId: logbookId, changedAt: now, deletedAt: now }
+        data: { pilotId, revision, entityName: "logbook", entityId: logbookId, changedAt: now, deletedAt: now }
       })
     ]);
+
+    return revision;
   }
 
   public async getLogbooksForPilot(pilotId: string): Promise<Logbook[]> {
@@ -164,6 +172,8 @@ export class PrismaSyncStore implements ISyncStore {
     const relevantChanges = await this.prisma.changeLogEntry.findMany({
       where: {
         pilotId,
+        // NOTE: TEXT comparison is lexicographic ("9" > "10"). The JS filter below compensates.
+        // TODO: Phase 3 migration will change revision column to INTEGER for native comparison.
         ...(cursorValue !== null && Number.isFinite(cursorValue)
           ? { revision: { gt: String(cursorValue) } }
           : {})
