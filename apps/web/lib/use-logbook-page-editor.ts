@@ -707,11 +707,10 @@ export const useLogbookPageEditor = () => {
   );
 
   const createNewLogbook = useCallback(
-    async (title: string) => {
+    async (title: string, pilotId: string) => {
       const repository = repositoryRef.current;
       if (!repository) return;
 
-      const pilotId = useLogbookDataStore.getState().activeLogbookId ?? "local";
       const now = createUtcTimestamp();
       const logbook = createLogbook({ title, pilotId, now });
       await repository.saveLogbook(logbook);

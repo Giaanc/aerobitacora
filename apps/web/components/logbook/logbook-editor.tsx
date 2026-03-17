@@ -11,9 +11,11 @@ import { LogbookShell } from "./logbook-shell";
 import { LogbookTable } from "./logbook-table";
 import { LogbookTotalsPanel } from "./logbook-totals-panel";
 import { useLogbookPageEditor } from "../../lib/use-logbook-page-editor";
+import { useAuth } from "../../lib/auth-context";
 
 export function LogbookEditor() {
   const editor = useLogbookPageEditor();
+  const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   if (editor.status === "loading") {
@@ -88,7 +90,7 @@ export function LogbookEditor() {
                 logbooks={editor.logbooks}
                 activeLogbookId={editor.activeLogbookId}
                 onSelectLogbook={(id) => { void editor.selectLogbook(id); }}
-                onCreateLogbook={(title) => { void editor.createNewLogbook(title); }}
+                onCreateLogbook={(title) => { void editor.createNewLogbook(title, user?.pilotId ?? "local"); }}
               />
             )}
             <LogbookSheetManager
