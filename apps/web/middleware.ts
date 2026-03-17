@@ -9,7 +9,7 @@ const PUBLIC_PATHS = [
   "/api/auth/me"
 ];
 
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Allow public auth paths and Next.js internals
