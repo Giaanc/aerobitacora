@@ -68,7 +68,11 @@ export async function POST(request: NextRequest) {
     );
 
     return response;
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    process.stderr.write(
+      `[/api/auth/login] Failed to reach upstream auth service (apiBase=${API_BASE}): ${detail}\n`
+    );
     return NextResponse.json({ error: "upstream_unreachable" }, { status: 503 });
   }
 }

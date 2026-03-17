@@ -57,6 +57,23 @@ test("redirects to login page when user is not authenticated", async ({ page, co
   expect(authMeErrors).toHaveLength(0);
 });
 
+test("shows an actionable hint when the auth backend is unreachable", async ({ page, context }) => {
+  await context.clearCookies();
+  await page.route("/api/auth/login", (route) =>
+    route.fulfill({ status: 503, json: { error: "upstream_unreachable" } })
+  );
+
+  await page.goto("/login");
+  await page.getByLabel(/correo electronico/i).fill("piloto@ejemplo.com");
+  await page.getByLabel(/contrasena/i).fill("12345678");
+  await page.getByRole("button", { name: /ingresar/i }).click();
+
+  const alert = page.locator(".auth-message--error");
+  await expect(alert).toContainText("No se puede conectar con el backend.");
+  await expect(alert).toContainText("pnpm dev:web");
+  await expect(alert).toContainText("pnpm dev:api");
+});
+
 // ─── Excel export button ──────────────────────────────────────────────────────
 
 test("Excel export button is visible in the header", async ({ page }) => {

@@ -48,7 +48,11 @@ export async function GET(request: NextRequest) {
     );
 
     return response;
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    process.stderr.write(
+      `[/api/auth/me] Failed to reach upstream auth service (apiBase=${API_BASE}): ${detail}\n`
+    );
     return NextResponse.json<MeResponse>({ pilotId: null, email: null, name: null });
   }
 }

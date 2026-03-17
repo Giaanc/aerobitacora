@@ -8,7 +8,7 @@ const ERROR_LABELS: Record<string, string> = {
   invalid_credentials: "Correo o contraseña incorrectos.",
   email_and_password_required: "El correo y la contraseña son requeridos.",
   login_failed: "Error al iniciar sesion. Intenta de nuevo.",
-  upstream_unreachable: "No se puede conectar con el servidor. Intenta mas tarde."
+  upstream_unreachable: "No se puede conectar con el backend."
 };
 
 function label(code: string) {
@@ -48,7 +48,13 @@ export default function LoginPage() {
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {error && (
           <div className="auth-message auth-message--error" role="alert">
-            {label(error)}
+            <span>{label(error)}</span>
+            {error === "upstream_unreachable" ? (
+              <span className="auth-message-hint">
+                Si estas en local, inicia <code className="auth-inline-code">pnpm dev:web</code> o{" "}
+                <code className="auth-inline-code">pnpm dev:api</code>.
+              </span>
+            ) : null}
           </div>
         )}
 

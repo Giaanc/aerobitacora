@@ -8,7 +8,10 @@
   },
   "scripts": {
     "dev": "turbo run dev --parallel",
-    "dev:web": "pnpm --filter @aerobitacora/web dev",
+    "dev:stack": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\start-dev-stack.ps1",
+    "dev:stack:check": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\start-dev-stack.ps1 -CheckOnly",
+    "dev:web": "turbo run dev --parallel --filter=@aerobitacora/web --filter=@aerobitacora/api",
+    "dev:web:only": "pnpm --filter @aerobitacora/web dev",
     "dev:mobile": "pnpm --filter @aerobitacora/mobile dev",
     "dev:api": "pnpm --filter @aerobitacora/api dev",
     "build": "turbo run build",
@@ -36,4 +39,3 @@
     "typescript-eslint": "^8.57.0"
   }
 }
-

@@ -8,7 +8,7 @@ const ERROR_LABELS: Record<string, string> = {
   email_already_registered: "Este correo ya está registrado. Intenta iniciar sesión.",
   email_and_password_required: "El correo y la contraseña son requeridos.",
   register_failed: "Error al crear la cuenta. Intenta de nuevo.",
-  upstream_unreachable: "No se puede conectar con el servidor. Intenta más tarde.",
+  upstream_unreachable: "No se puede conectar con el backend.",
   passwords_mismatch: "Las contraseñas no coinciden.",
   password_too_short: "La contraseña debe tener al menos 8 caracteres."
 };
@@ -64,7 +64,13 @@ export default function RegisterPage() {
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {error && (
           <div className="auth-message auth-message--error" role="alert">
-            {label(error)}
+            <span>{label(error)}</span>
+            {error === "upstream_unreachable" ? (
+              <span className="auth-message-hint">
+                Si estas en local, inicia <code className="auth-inline-code">pnpm dev:web</code> o{" "}
+                <code className="auth-inline-code">pnpm dev:api</code>.
+              </span>
+            ) : null}
           </div>
         )}
 
