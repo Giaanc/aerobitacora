@@ -23,20 +23,19 @@ export function LogbookShell({
       <div className="main-area">
         {children}
       </div>
-      {sidebarOpen && (
-        <>
-          <div className="drawer-backdrop" onClick={onCloseSidebar} />
-          <aside className="editor-drawer">
-            <div className="drawer-header">
-              <span className="drawer-title">Editor</span>
-              <button className="drawer-close-btn" onClick={onCloseSidebar} aria-label="Cerrar editor">✕</button>
-            </div>
-            <div className="sidebar-stack">
-              {aside}
-            </div>
-          </aside>
-        </>
-      )}
+      <div
+        className={`drawer-backdrop${sidebarOpen ? " drawer-backdrop-visible" : ""}`}
+        onClick={onCloseSidebar}
+      />
+      <aside className={`editor-drawer${sidebarOpen ? " editor-drawer-open" : ""}`}>
+        <div className="drawer-header">
+          <span className="drawer-title">Editor</span>
+          <button className="drawer-close-btn" onClick={onCloseSidebar} aria-label="Cerrar editor">✕</button>
+        </div>
+        <div className="sidebar-stack">
+          {aside}
+        </div>
+      </aside>
     </section>
   );
 }

@@ -244,11 +244,10 @@ a {
 
 /* ─── Compact operational header — instrument cluster ───────────── */
 .compact-header {
-  height: 56px;
   display: flex;
-  align-items: center;
-  padding: 0 20px;
-  gap: 16px;
+  flex-direction: column;
+  padding: 10px 20px;
+  gap: 10px;
   background: linear-gradient(180deg, var(--background-glow), var(--surface));
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
@@ -263,6 +262,7 @@ a {
   gap: 16px;
   width: 100%;
   min-width: 0;
+  min-height: 36px;
 }
 
 .compact-brand {
@@ -341,7 +341,8 @@ a {
 .compact-metrics {
   display: flex;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  width: 100%;
 }
 
 .compact-metrics .metric-chip {
@@ -530,10 +531,12 @@ a {
   box-shadow: -8px 0 40px rgba(23, 49, 62, 0.12);
   backdrop-filter: blur(20px);
   transform: translateX(100%);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   will-change: transform;
 }
 
+/* Open state — direct class on the aside element */
+.editor-drawer-open,
 .drawer-open .editor-drawer {
   transform: translateX(0);
 }
@@ -550,6 +553,8 @@ a {
   transition: opacity 0.3s ease;
 }
 
+/* Visible state — direct class on the backdrop element */
+.drawer-backdrop-visible,
 .drawer-open .drawer-backdrop {
   opacity: 1;
   pointer-events: auto;
@@ -1571,8 +1576,10 @@ a {
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -8px 40px rgba(23, 49, 62, 0.14);
     transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
+  .editor-drawer-open,
   .drawer-open .editor-drawer {
     transform: translateY(0);
   }
@@ -1738,8 +1745,10 @@ a {
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -8px 40px rgba(23, 49, 62, 0.18);
     transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
+  .editor-drawer-open,
   .drawer-open .editor-drawer {
     transform: translateY(0);
   }
