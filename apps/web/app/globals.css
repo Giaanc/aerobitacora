@@ -502,6 +502,12 @@ a {
   gap: 14px;
   min-width: 0;
 }
+.below-table-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
 
 /* sidebar-stack is now the scroll container inside the drawer */
 .sidebar-stack {

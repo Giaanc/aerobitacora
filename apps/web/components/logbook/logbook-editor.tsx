@@ -101,6 +101,26 @@ export function LogbookEditor() {
               saveState={editor.saveState}
               syncOverview={editor.syncOverview}
             />
+          </>
+        }
+      >
+        <div className="main-stack">
+          <LogbookTable
+            disabled={editor.activePageConflict !== null}
+            lastSavedAt={editor.lastSavedAt}
+            onAddEntry={editor.addEntry}
+            onSelectEntry={(id) => {
+              editor.selectEntry(id);
+              setDrawerOpen(true);
+            }}
+            onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
+            saveState={editor.saveState}
+            selectedEntryId={editor.selectedEntry?.id ?? null}
+            sidebarOpen={drawerOpen}
+            syncOverview={editor.syncOverview}
+            viewModel={viewModel}
+          />
+          <div className="below-table-panels">
             <LogbookPageMetadataEditor
               disabled={editor.activePageConflict !== null}
               onApplyMetadataPatch={editor.applyPageMetadataPatch}
@@ -111,14 +131,6 @@ export function LogbookEditor() {
               syncOverview={editor.syncOverview}
               viewModel={viewModel}
             />
-            {editor.logbooks.length > 0 && (
-              <LogbookSelector
-                logbooks={editor.logbooks}
-                activeLogbookId={editor.activeLogbookId}
-                onSelectLogbook={(id) => { void editor.selectLogbook(id); }}
-                onCreateLogbook={(title) => { void editor.createNewLogbook(title, user?.pilotId ?? "local"); }}
-              />
-            )}
             <LogbookSheetManager
               activePageConflict={editor.activePageConflict}
               activePageId={editor.activePageId}
@@ -140,25 +152,15 @@ export function LogbookEditor() {
               pages={editor.pages}
               syncOverview={editor.syncOverview}
             />
-          </>
-        }
-      >
-        <div className="main-stack">
-          <LogbookTable
-            disabled={editor.activePageConflict !== null}
-            lastSavedAt={editor.lastSavedAt}
-            onAddEntry={editor.addEntry}
-            onSelectEntry={(id) => {
-              editor.selectEntry(id);
-              setDrawerOpen(true);
-            }}
-            onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
-            saveState={editor.saveState}
-            selectedEntryId={editor.selectedEntry?.id ?? null}
-            sidebarOpen={drawerOpen}
-            syncOverview={editor.syncOverview}
-            viewModel={viewModel}
-          />
+            {editor.logbooks.length > 0 && (
+              <LogbookSelector
+                logbooks={editor.logbooks}
+                activeLogbookId={editor.activeLogbookId}
+                onSelectLogbook={(id) => { void editor.selectLogbook(id); }}
+                onCreateLogbook={(title) => { void editor.createNewLogbook(title, user?.pilotId ?? "local"); }}
+              />
+            )}
+          </div>
         </div>
       </LogbookShell>
     </main>
