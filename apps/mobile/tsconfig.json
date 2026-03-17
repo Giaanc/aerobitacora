@@ -2,7 +2,8 @@
   "extends": "../../packages/config/typescript/expo.json",
   "compilerOptions": {
     "types": [
-      "react"
+      "react",
+      "jest"
     ]
   },
   "include": [

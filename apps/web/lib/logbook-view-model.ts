@@ -7,6 +7,7 @@ import {
   flightRoleLabels,
   formatMinutesAsTenths,
   formatMinutes,
+  type NumericTotals,
   type LogbookPage,
   type PageRollups
 } from "@aerobitacora/shared";
@@ -15,6 +16,29 @@ import { formatDateLabel } from "../components/logbook/formatters";
 const nonZeroText = (value: number, formatter: (input: number) => string) => {
   return value > 0 ? formatter(value) : "-";
 };
+
+const buildTotalsRow = (label: string, rollup: NumericTotals) => ({
+  label,
+  total: formatMinutesAsTenths(rollup.totalMinutes),
+  categoryCells: flightCategoryKeys.map((key) => ({
+    key,
+    value: nonZeroText(rollup.categoryMinutes[key], formatMinutesAsTenths)
+  })),
+  landingsDia: rollup.landings.dia > 0 ? String(rollup.landings.dia) : "-",
+  landingsNoche: rollup.landings.noche > 0 ? String(rollup.landings.noche) : "-",
+  conditionCells: flightConditionKeys.map((key) => ({
+    key,
+    value: nonZeroText(rollup.conditions[key], formatMinutesAsTenths)
+  })),
+  approachesCount: rollup.approachesCount > 0 ? String(rollup.approachesCount) : "-",
+  simulator: nonZeroText(rollup.simulatorMinutes, formatMinutesAsTenths),
+  crossCountry: nonZeroText(rollup.crossCountryMinutes, formatMinutesAsTenths),
+  solo: nonZeroText(rollup.soloMinutes, formatMinutesAsTenths),
+  roleCells: flightRoleKeys.map((key) => ({
+    key,
+    value: nonZeroText(rollup.roleMinutes[key], formatMinutesAsTenths)
+  }))
+});
 
 export const createLogbookViewModel = (page: LogbookPage, rollups: PageRollups) => {
   const pageHours = formatMinutes(rollups.page.totalMinutes);
@@ -119,6 +143,11 @@ export const createLogbookViewModel = (page: LogbookPage, rollups: PageRollups) 
           ["PIC", formatMinutesAsTenths(rollups.cumulative.roleMinutes.pic)]
         ]
       }
+    ],
+    tableFooter: [
+      buildTotalsRow("Total hoja", rollups.page),
+      buildTotalsRow("Total anterior", rollups.previous),
+      buildTotalsRow("Total a la fecha", rollups.cumulative)
     ]
   };
 };

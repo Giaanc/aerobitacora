@@ -3,6 +3,7 @@ import {
   calculatePageRollups,
   cloneLogbookPage,
   createEntryDraft,
+  createEntityId,
   createNextLogbookPage,
   createSampleLogbookPageInstance,
   createUtcTimestamp,
@@ -15,7 +16,9 @@ import {
   type FlightEntryPatch,
   type ISODateString,
   type LogbookPage,
-  type LogbookPageSummary
+  type LogbookPageSummary,
+  type SyncRequest,
+  type SyncResponse
 } from "@aerobitacora/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SqliteLogbookRepository } from "./sqlite-logbook-repository";
@@ -23,6 +26,12 @@ import { SqliteLogbookRepository } from "./sqlite-logbook-repository";
 export type MobileEditorStatus = "loading" | "ready" | "error";
 export type MobileSaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 export type MobileEditorSource = "local" | "seed" | "fallback";
+export type MobileSyncState = "idle" | "syncing" | "synced" | "error";
+
+const getApiBaseUrl = () => {
+  const url = process.env["EXPO_PUBLIC_API_BASE_URL"] ?? "http://localhost:3001";
+  return url.replace(/\/$/, "");
+};
 
 type RepositoryWithSeed = SqliteLogbookRepository & {
   hasSeededSampleData: () => boolean;
@@ -37,7 +46,10 @@ const getTodayIsoDate = (): ISODateString => {
   return new Date().toISOString().slice(0, 10) as ISODateString;
 };
 
-export const useMobileLogbookEditor = () => {
+export const useMobileLogbookEditor = (
+  getToken?: () => Promise<string | null>,
+  getDeviceId?: () => Promise<string>
+) => {
   const repositoryRef = useRef<RepositoryWithSeed | null>(null);
   const saveQueueRef = useRef<Promise<LogbookPageSummary[]>>(Promise.resolve([]));
 
@@ -55,6 +67,8 @@ export const useMobileLogbookEditor = () => {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [editRevision, setEditRevision] = useState(0);
+  const [syncState, setSyncState] = useState<MobileSyncState>("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   const pagesRef = useRef(pages);
   const pageRef = useRef(page);
@@ -523,6 +537,108 @@ export const useMobileLogbookEditor = () => {
     await seedFreshPage();
   }, [seedFreshPage]);
 
+  const syncNow = useCallback(async () => {
+    if (!getToken || !getDeviceId) {
+      setSyncState("error");
+      setErrorMessage("Sesión no disponible para sincronizar.");
+      return;
+    }
+
+    const token = await getToken();
+    if (!token) {
+      setSyncState("error");
+      setErrorMessage("No hay sesión activa. Inicia sesión para sincronizar.");
+      return;
+    }
+
+    const repository = repositoryRef.current;
+    if (!repository) {
+      setSyncState("error");
+      return;
+    }
+
+    setSyncState("syncing");
+    setErrorMessage(null);
+
+    try {
+      await ensureCurrentPagePersisted();
+      const allPages = await repository.listPages();
+      const deviceId = await getDeviceId();
+      const now = createUtcTimestamp();
+
+      // Build upsert mutations for all pages (full-push strategy for v1 mobile)
+      const fullPageObjects = await Promise.all(
+        allPages.map((summary) => repository.getPage(summary.id))
+      );
+
+      const syncRequest: SyncRequest = {
+        deviceId,
+        pullCursor: null,
+        mutations: fullPageObjects
+          .filter((p): p is LogbookPage => p !== null)
+          .map((p) => ({
+            mutationId: createEntityId("mob-mut"),
+            entityName: "logbookPage" as const,
+            entityId: p.id,
+            operation: "upsert" as const,
+            occurredAt: p.entries[p.entries.length - 1]?.audit.updatedAt ?? now,
+            baseServerRevision: null,
+            payload: p
+          }))
+      };
+
+      const res = await fetch(`${getApiBaseUrl()}/v1/sync`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(syncRequest)
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? `sync_failed_${res.status}`);
+      }
+
+      const syncResponse = (await res.json()) as SyncResponse;
+
+      // Apply server changes: upsert incoming pages into local store
+      if (syncResponse.changes.pages.length > 0) {
+        await Promise.all(
+          syncResponse.changes.pages.map((serverPage) => repository.savePage(serverPage))
+        );
+      }
+
+      // Remove locally deleted pages
+      if (syncResponse.changes.deletedEntityIds.length > 0) {
+        await Promise.all(
+          syncResponse.changes.deletedEntityIds.map((id) => repository.deletePage(id))
+        );
+      }
+
+      const updatedPages = await repository.listPages();
+      setPages(updatedPages);
+
+      // Reload current page if it was updated by server
+      const currentPageId = activePageId ?? updatedPages[0]?.id ?? null;
+      if (currentPageId) {
+        const refreshed = await repository.getPage(currentPageId);
+        if (refreshed) {
+          setPage(cloneLogbookPage(refreshed));
+        }
+      }
+
+      setSyncState("synced");
+      setLastSyncedAt(createUtcTimestamp());
+    } catch (err) {
+      setSyncState("error");
+      setErrorMessage(
+        err instanceof Error ? err.message : "Error desconocido al sincronizar."
+      );
+    }
+  }, [activePageId, ensureCurrentPagePersisted, getDeviceId, getToken]);
+
   return {
     activePageId,
     page,
@@ -534,6 +650,8 @@ export const useMobileLogbookEditor = () => {
     source,
     lastSavedAt,
     errorMessage,
+    syncState,
+    lastSyncedAt,
     openPage,
     createPage,
     deleteActivePage,
@@ -542,6 +660,7 @@ export const useMobileLogbookEditor = () => {
     addEntry,
     applyEntryPatch,
     applyPageMetadataPatch,
-    deleteSelectedEntry
+    deleteSelectedEntry,
+    syncNow
   };
 };

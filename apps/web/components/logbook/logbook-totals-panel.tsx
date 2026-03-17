@@ -1,5 +1,8 @@
+import { Fragment } from "react";
 import type { LogbookViewModel } from "../../lib/logbook-view-model";
 import type { LogbookSyncOverview } from "../../lib/use-logbook-page-editor";
+
+const COL_SHORT_TITLES = ["Hoja", "Anterior", "Acumulado"] as const;
 
 export function LogbookTotalsPanel({
   pageSource,
@@ -10,6 +13,9 @@ export function LogbookTotalsPanel({
   syncOverview: LogbookSyncOverview | null;
   viewModel: LogbookViewModel;
 }>) {
+  const cards = viewModel.totalsCards;
+  const metrics = cards[0]?.rows ?? [];
+
   return (
     <section className="panel-card totals-panel">
       <div className="totals-panel-header">
@@ -19,19 +25,26 @@ export function LogbookTotalsPanel({
         </div>
       </div>
 
-      <div className="totals-panel-grid">
-        {viewModel.totalsCards.map((card) => (
-          <article className="totals-card" key={card.title}>
-            <h3>{card.title}</h3>
-            <div className="totals-list">
-              {card.rows.map(([label, value]) => (
-                <div className="totals-row" key={label}>
-                  <span>{label}</span>
-                  <strong className="mono-text">{value}</strong>
-                </div>
-              ))}
-            </div>
-          </article>
+      {/* Pivot matrix: rows = metrics, columns = Hoja | Anterior | Acumulado */}
+      <div className="totals-matrix">
+        {/* Header row */}
+        <div className="totals-mth totals-mth-empty" />
+        {cards.map((card, i) => (
+          <div className="totals-mth" key={card.title}>
+            {COL_SHORT_TITLES[i] ?? card.title}
+          </div>
+        ))}
+
+        {/* One row per metric */}
+        {metrics.map(([label], rowIdx) => (
+          <Fragment key={label}>
+            <div className="totals-mlabel">{label}</div>
+            {cards.map((card) => (
+              <div className="totals-mcell mono-text" key={card.title}>
+                {card.rows[rowIdx]?.[1] ?? "–"}
+              </div>
+            ))}
+          </Fragment>
         ))}
       </div>
 

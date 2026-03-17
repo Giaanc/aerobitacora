@@ -1,12 +1,23 @@
 "use client";
 
-import type { FlightEntry, FlightEntryPatch } from "@aerobitacora/shared";
-import { useEffect, useMemo, useState } from "react";
 import {
-  buildEntryPatchFromForm,
-  createEntryFormValues,
-  type LogbookEntryFormValues
-} from "../../lib/logbook-entry-form";
+  createEmptyCategoryMinutes,
+  createEmptyConditionMinutes,
+  createEmptyRoleMinutes,
+  flightCategoryKeys,
+  flightRoleKeys,
+  parseTimeInputToMinutes,
+  type FlightEntry,
+  type FlightEntryPatch,
+  type FlightCategoryKey,
+  type FlightRoleKey,
+  type ISODateString
+} from "@aerobitacora/shared";
+import { useEffect, useMemo } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { formatMinutesAsTenths } from "@aerobitacora/shared";
+import { logbookEntryFormSchema, type LogbookEntryFormValues } from "../../lib/logbook-entry-form.schema";
 import type {
   LogbookPageSource,
   LogbookSaveState,
@@ -65,6 +76,83 @@ const buildSyncLabel = (syncOverview: LogbookSyncOverview | null) => {
   }
 };
 
+const entryToFormValues = (entry: FlightEntry): LogbookEntryFormValues => ({
+  date: entry.date,
+  aircraftModel: entry.aircraftModel,
+  aircraftRegistration: entry.aircraftRegistration,
+  from: entry.from,
+  to: entry.to,
+  totalTime: formatMinutesAsTenths(entry.totalMinutes),
+  nightTime: entry.conditions.noche > 0 ? formatMinutesAsTenths(entry.conditions.noche) : "",
+  crossCountryTime: entry.crossCountryMinutes > 0 ? formatMinutesAsTenths(entry.crossCountryMinutes) : "",
+  ifrTime: entry.conditions.ifr > 0 ? formatMinutesAsTenths(entry.conditions.ifr) : "",
+  dayLandings: entry.landings.dia > 0 ? String(entry.landings.dia) : "",
+  nightLandings: entry.landings.noche > 0 ? String(entry.landings.noche) : "",
+  approachesCount: entry.approaches.count > 0 ? String(entry.approaches.count) : "",
+  approachesType: entry.approaches.type ?? "",
+  simulatorTime: entry.simulatorMinutes > 0 ? formatMinutesAsTenths(entry.simulatorMinutes) : "",
+  soloTime: entry.soloMinutes > 0 ? formatMinutesAsTenths(entry.soloMinutes) : "",
+  remarks: entry.remarks
+});
+
+const resolveActiveCategoryKeys = (entry: FlightEntry): FlightCategoryKey[] => {
+  const activeKeys = flightCategoryKeys.filter((key) => entry.categoryMinutes[key] > 0);
+  return activeKeys.length > 0 ? activeKeys : ["monoMotor"];
+};
+
+const resolveActiveRoleKeys = (entry: FlightEntry): FlightRoleKey[] => {
+  const activeKeys = flightRoleKeys.filter((key) => entry.roleMinutes[key] > 0);
+  return activeKeys.length > 0 ? activeKeys : ["pic"];
+};
+
+const formValuesToPatch = (entry: FlightEntry, data: LogbookEntryFormValues): FlightEntryPatch => {
+  const totalMinutes = parseTimeInputToMinutes(data.totalTime) ?? 0;
+  const nightMinutes = parseTimeInputToMinutes(data.nightTime) ?? 0;
+  const crossCountryMinutes = parseTimeInputToMinutes(data.crossCountryTime) ?? 0;
+  const ifrMinutes = parseTimeInputToMinutes(data.ifrTime) ?? 0;
+  const simulatorMinutes = parseTimeInputToMinutes(data.simulatorTime) ?? 0;
+  const soloMinutes = parseTimeInputToMinutes(data.soloTime) ?? 0;
+  const dayLandings = data.dayLandings.trim() ? Number(data.dayLandings) : 0;
+  const nightLandings = data.nightLandings.trim() ? Number(data.nightLandings) : 0;
+  const approachesCount = data.approachesCount.trim() ? Number(data.approachesCount) : 0;
+
+  const categoryMinutes = createEmptyCategoryMinutes();
+  for (const key of resolveActiveCategoryKeys(entry)) {
+    categoryMinutes[key] = totalMinutes;
+  }
+
+  const roleMinutes = createEmptyRoleMinutes();
+  for (const key of resolveActiveRoleKeys(entry)) {
+    roleMinutes[key] = totalMinutes;
+  }
+
+  const conditions = createEmptyConditionMinutes();
+  conditions.noche = nightMinutes;
+  conditions.ifr = ifrMinutes;
+  conditions.dia = Math.max(totalMinutes - nightMinutes, 0);
+
+  return {
+    date: data.date as ISODateString,
+    aircraftModel: data.aircraftModel.trim(),
+    aircraftRegistration: data.aircraftRegistration.trim().toUpperCase(),
+    from: data.from.trim().toUpperCase(),
+    to: data.to.trim().toUpperCase(),
+    totalMinutes,
+    categoryMinutes,
+    landings: { dia: dayLandings, noche: nightLandings },
+    conditions,
+    approaches: {
+      count: approachesCount,
+      type: data.approachesType.trim() || null
+    },
+    simulatorMinutes,
+    crossCountryMinutes,
+    soloMinutes,
+    roleMinutes,
+    remarks: data.remarks.trim()
+  };
+};
+
 export function LogbookEntryEditor({
   disabled = false,
   entry,
@@ -90,13 +178,21 @@ export function LogbookEntryEditor({
   saveState: LogbookSaveState;
   syncOverview: LogbookSyncOverview | null;
 }>) {
-  const [formValues, setFormValues] = useState<LogbookEntryFormValues | null>(null);
-  const [validationMessage, setValidationMessage] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors }
+  } = useForm<LogbookEntryFormValues>({
+    resolver: zodResolver(logbookEntryFormSchema),
+    defaultValues: entry ? entryToFormValues(entry) : undefined
+  });
 
   useEffect(() => {
-    setFormValues(entry ? createEntryFormValues(entry) : null);
-    setValidationMessage(null);
-  }, [entry]);
+    if (entry) {
+      reset(entryToFormValues(entry));
+    }
+  }, [entry, reset]);
 
   const storageHint = useMemo(() => {
     return pageSource === "seed"
@@ -104,33 +200,9 @@ export function LogbookEntryEditor({
       : "Estas trabajando sobre una hoja local persistida en IndexedDB.";
   }, [pageSource]);
 
-  const handleFieldChange = (field: keyof LogbookEntryFormValues, value: string) => {
-    setFormValues((current) => {
-      if (!current) {
-        return current;
-      }
-
-      return {
-        ...current,
-        [field]: value
-      };
-    });
-  };
-
-  const handleApplyChanges = () => {
-    if (!entry || !formValues) {
-      return;
-    }
-
-    const result = buildEntryPatchFromForm(entry, formValues);
-
-    if ("error" in result) {
-      setValidationMessage(result.error);
-      return;
-    }
-
-    setValidationMessage(null);
-    onApplyEntryPatch(entry.id, result.patch);
+  const onSubmit = (data: LogbookEntryFormValues) => {
+    if (!entry) return;
+    onApplyEntryPatch(entry.id, formValuesToPatch(entry, data));
   };
 
   return (
@@ -162,152 +234,156 @@ export function LogbookEntryEditor({
         ) : null}
       </div>
 
-      {entry && formValues ? (
-        <>
+      {entry ? (
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
           <div className="editor-grid">
             <label className="editor-field">
               <span>Fecha</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.date ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("date", event.target.value)}
                 type="date"
-                value={formValues.date}
+                {...register("date")}
               />
+              {errors.date && <span className="editor-field-error">{errors.date.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Modelo</span>
               <input
-                className="editor-input"
+                className={`editor-input${errors.aircraftModel ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("aircraftModel", event.target.value)}
                 placeholder="C172"
                 type="text"
-                value={formValues.aircraftModel}
+                {...register("aircraftModel")}
               />
+              {errors.aircraftModel && <span className="editor-field-error">{errors.aircraftModel.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Matricula</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.aircraftRegistration ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) =>
-                  handleFieldChange("aircraftRegistration", event.target.value.toUpperCase())
-                }
                 placeholder="CCAK"
                 type="text"
-                value={formValues.aircraftRegistration}
+                {...register("aircraftRegistration", {
+                  setValueAs: (v: string) => v.toUpperCase()
+                })}
               />
+              {errors.aircraftRegistration && <span className="editor-field-error">{errors.aircraftRegistration.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Tiempo total</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.totalTime ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("totalTime", event.target.value)}
                 placeholder="1.3 o 1:18"
                 type="text"
-                value={formValues.totalTime}
+                {...register("totalTime")}
               />
+              {errors.totalTime && <span className="editor-field-error">{errors.totalTime.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Desde</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.from ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("from", event.target.value.toUpperCase())}
                 placeholder="SCAN"
                 type="text"
-                value={formValues.from}
+                {...register("from", {
+                  setValueAs: (v: string) => v.toUpperCase()
+                })}
               />
+              {errors.from && <span className="editor-field-error">{errors.from.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Hasta</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.to ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("to", event.target.value.toUpperCase())}
                 placeholder="SCCH"
                 type="text"
-                value={formValues.to}
+                {...register("to", {
+                  setValueAs: (v: string) => v.toUpperCase()
+                })}
               />
+              {errors.to && <span className="editor-field-error">{errors.to.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Travesia</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.crossCountryTime ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("crossCountryTime", event.target.value)}
                 placeholder="0.5"
                 type="text"
-                value={formValues.crossCountryTime}
+                {...register("crossCountryTime")}
               />
+              {errors.crossCountryTime && <span className="editor-field-error">{errors.crossCountryTime.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Noche</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.nightTime ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("nightTime", event.target.value)}
                 placeholder="0.4"
                 type="text"
-                value={formValues.nightTime}
+                {...register("nightTime")}
               />
+              {errors.nightTime && <span className="editor-field-error">{errors.nightTime.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>IFR</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.ifrTime ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("ifrTime", event.target.value)}
                 placeholder="2.4"
                 type="text"
-                value={formValues.ifrTime}
+                {...register("ifrTime")}
               />
+              {errors.ifrTime && <span className="editor-field-error">{errors.ifrTime.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Aterrizajes dia</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.dayLandings ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("dayLandings", event.target.value)}
                 placeholder="4"
                 type="text"
-                value={formValues.dayLandings}
+                {...register("dayLandings")}
               />
+              {errors.dayLandings && <span className="editor-field-error">{errors.dayLandings.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Aterrizajes noche</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.nightLandings ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("nightLandings", event.target.value)}
                 placeholder="1"
                 type="text"
-                value={formValues.nightLandings}
+                {...register("nightLandings")}
               />
+              {errors.nightLandings && <span className="editor-field-error">{errors.nightLandings.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Aproximaciones</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.approachesCount ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("approachesCount", event.target.value)}
                 placeholder="2"
                 type="text"
-                value={formValues.approachesCount}
+                {...register("approachesCount")}
               />
+              {errors.approachesCount && <span className="editor-field-error">{errors.approachesCount.message}</span>}
             </label>
 
             <label className="editor-field">
@@ -315,35 +391,34 @@ export function LogbookEntryEditor({
               <input
                 className="editor-input"
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("approachesType", event.target.value)}
                 placeholder="ILS / VOR"
                 type="text"
-                value={formValues.approachesType}
+                {...register("approachesType")}
               />
             </label>
 
             <label className="editor-field">
               <span>Simulador</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.simulatorTime ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("simulatorTime", event.target.value)}
                 placeholder="1.0"
                 type="text"
-                value={formValues.simulatorTime}
+                {...register("simulatorTime")}
               />
+              {errors.simulatorTime && <span className="editor-field-error">{errors.simulatorTime.message}</span>}
             </label>
 
             <label className="editor-field">
               <span>Solo</span>
               <input
-                className="editor-input mono-text"
+                className={`editor-input mono-text${errors.soloTime ? " editor-input-error" : ""}`}
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("soloTime", event.target.value)}
                 placeholder="0.8"
                 type="text"
-                value={formValues.soloTime}
+                {...register("soloTime")}
               />
+              {errors.soloTime && <span className="editor-field-error">{errors.soloTime.message}</span>}
             </label>
 
             <label className="editor-field editor-field-full">
@@ -351,10 +426,9 @@ export function LogbookEntryEditor({
               <textarea
                 className="editor-input editor-textarea"
                 disabled={disabled}
-                onChange={(event) => handleFieldChange("remarks", event.target.value)}
                 placeholder="Notas del vuelo"
                 rows={4}
-                value={formValues.remarks}
+                {...register("remarks")}
               />
             </label>
           </div>
@@ -364,11 +438,10 @@ export function LogbookEntryEditor({
             `1.3` o `1:18` y AeroBitacora lo convierte internamente.
           </div>
 
-          {validationMessage ? <p className="editor-error">{validationMessage}</p> : null}
           {errorMessage ? <p className="editor-error">{errorMessage}</p> : null}
 
           <div className="editor-actions">
-            <button className="primary-action" onClick={handleApplyChanges} type="button">
+            <button className="primary-action" type="submit">
               {disabled ? "Resuelve el conflicto para editar" : "Aplicar cambios"}
             </button>
             <button
@@ -395,7 +468,7 @@ export function LogbookEntryEditor({
               Restablecer datos locales
             </button>
           </div>
-        </>
+        </form>
       ) : (
         <div className="editor-empty-state">
           <p>No hay una fila activa para editar todavia.</p>

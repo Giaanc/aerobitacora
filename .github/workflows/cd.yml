@@ -1,0 +1,84 @@
+name: CD — Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Only one deploy at a time
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Vultr VPS
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @aerobitacora/shared run build
+
+      - name: Build API
+        run: pnpm --filter @aerobitacora/api run build
+
+      - name: Build Web
+        run: pnpm --filter @aerobitacora/web run build
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+            cd /opt/aerobitacora
+
+            echo "→ Pulling latest code..."
+            git pull origin main
+
+            echo "→ Installing dependencies..."
+            pnpm install --frozen-lockfile
+
+            echo "→ Building shared..."
+            pnpm --filter @aerobitacora/shared run build
+
+            echo "→ Building API..."
+            pnpm --filter @aerobitacora/api run build
+
+            echo "→ Running Prisma migrations..."
+            pnpm --filter @aerobitacora/api exec prisma migrate deploy
+
+            echo "→ Building web..."
+            pnpm --filter @aerobitacora/web run build
+
+            echo "→ Restarting services with PM2..."
+            pm2 reload ecosystem.config.cjs --update-env
+
+            echo "→ Saving PM2 process list..."
+            pm2 save
+
+            echo "✅ Deploy complete"

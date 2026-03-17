@@ -3,13 +3,14 @@
 import {
   buildLogbookPageSummary,
   calculatePageRollups,
+  createEmptyTotals,
   createEntryDraft,
+  createEntityId,
+  createLogbook,
   createNextLogbookPage,
-  createSampleLogbookPageInstance,
   createUtcTimestamp,
   insertEntry,
   removeEntry,
-  sampleLogbookPage,
   sortLogbookPageSummaries,
   updateEntry,
   updatePageMetadata,
@@ -18,25 +19,19 @@ import {
   type LogbookPage,
   type LogbookPageSummary
 } from "@aerobitacora/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createLogbookViewModel } from "./logbook-view-model";
 import {
-  BrowserLogbookRepository,
-  type BrowserLogbookPageConflict,
-  type BrowserLogbookPageConflictResolution,
-  type BrowserRepositorySyncOverview
-} from "./repositories/browser-logbook-repository";
+  ApiLogbookRepository,
+  type ApiLogbookPageConflictResolution
+} from "./repositories/api-logbook-repository";
+import { useLogbookDataStore, type ExtendedLogbookPageSummary, type LogbookPageSource } from "../stores/logbook-data-store";
+import { useSaveStore } from "../stores/save-store";
+import { useSyncStore, type LogbookSyncOverview } from "../stores/sync-store";
 
-export type LogbookEditorStatus = "loading" | "ready" | "error";
-export type LogbookSaveState = "idle" | "dirty" | "saving" | "saved" | "error";
-export type LogbookPageSource = "local" | "seed";
-export type LogbookSyncOverview = BrowserRepositorySyncOverview;
-type ExtendedLogbookPageSummary = LogbookPageSummary & {
-  syncState?: "local" | "synced" | "conflict" | "error";
-  serverRevision?: string | null;
-};
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001").trim();
+export type { LogbookEditorStatus, LogbookPageSource, ExtendedLogbookPageSummary } from "../stores/logbook-data-store";
+export type { LogbookSaveState } from "../stores/save-store";
+export type { LogbookSyncOverview } from "../stores/sync-store";
 
 const buildDuplicateSheetMessage = (year: number, sheetNumber: number) => {
   return `Ya existe otra hoja con ano ${year} y numero ${sheetNumber}.`;
@@ -46,52 +41,51 @@ const getTodayIsoDate = (): ISODateString => {
   return new Date().toISOString().slice(0, 10) as ISODateString;
 };
 
-export const useLogbookPageEditor = () => {
-  const repositoryRef = useRef<BrowserLogbookRepository | null>(null);
+export const useLogbookPageEditor = (pilotId: string | null) => {
+  const repositoryRef = useRef<ApiLogbookRepository | null>(null);
+  const activePilotIdRef = useRef<string | null>(null);
   const saveQueueRef = useRef<Promise<ExtendedLogbookPageSummary[]>>(Promise.resolve([]));
-  const syncQueueRef = useRef<Promise<LogbookSyncOverview | null>>(Promise.resolve(null));
+  const syncQueueRef = useRef<Promise<LogbookSyncOverview | null>>(
+    Promise.resolve(null)
+  );
 
-  if (!repositoryRef.current) {
-    repositoryRef.current = new BrowserLogbookRepository();
+  if (pilotId && pilotId !== activePilotIdRef.current) {
+    repositoryRef.current = new ApiLogbookRepository(pilotId);
+    activePilotIdRef.current = pilotId;
   }
 
-  const [status, setStatus] = useState<LogbookEditorStatus>("loading");
-  const [saveState, setSaveState] = useState<LogbookSaveState>("idle");
-  const [pages, setPages] = useState<ExtendedLogbookPageSummary[]>([]);
-  const [page, setPage] = useState<LogbookPage | null>(null);
-  const [activePageId, setActivePageId] = useState<string | null>(null);
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
-  const [pageSource, setPageSource] = useState<LogbookPageSource>("seed");
-  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [editRevision, setEditRevision] = useState(0);
-  const [syncOverview, setSyncOverview] = useState<LogbookSyncOverview | null>(null);
-  const [activePageConflict, setActivePageConflict] = useState<BrowserLogbookPageConflict | null>(null);
-  const [isResolvingConflict, setIsResolvingConflict] = useState(false);
+  // ── Zustand store reads ──────────────────────────────────────────────────
+  const status = useLogbookDataStore((s) => s.status);
+  const pages = useLogbookDataStore((s) => s.pages);
+  const page = useLogbookDataStore((s) => s.page);
+  const activePageId = useLogbookDataStore((s) => s.activePageId);
+  const selectedEntryId = useLogbookDataStore((s) => s.selectedEntryId);
+  const pageSource = useLogbookDataStore((s) => s.pageSource);
+  const lastSavedAt = useLogbookDataStore((s) => s.lastSavedAt);
 
-  const pagesRef = useRef(pages);
-  const pageRef = useRef(page);
-  const activePageIdRef = useRef(activePageId);
-  const saveStateRef = useRef(saveState);
-  const latestEditRevisionRef = useRef(editRevision);
-  const activePageConflictRef = useRef(activePageConflict);
+  const logbooks = useLogbookDataStore((s) => s.logbooks);
+  const activeLogbookId = useLogbookDataStore((s) => s.activeLogbookId);
 
-  pagesRef.current = pages;
-  pageRef.current = page;
-  activePageIdRef.current = activePageId;
-  saveStateRef.current = saveState;
-  latestEditRevisionRef.current = editRevision;
-  activePageConflictRef.current = activePageConflict;
+  const saveState = useSaveStore((s) => s.saveState);
+  const editRevision = useSaveStore((s) => s.editRevision);
+  const errorMessage = useSaveStore((s) => s.errorMessage);
 
-  const blockWhileConflicted = useCallback(() => {
-    if (!activePageConflictRef.current) {
-      return false;
-    }
+  const syncOverview = useSyncStore((s) => s.syncOverview);
+  const activePageConflict = useSyncStore((s) => s.activePageConflict);
+  const isResolvingConflict = useSyncStore((s) => s.isResolvingConflict);
 
-    setErrorMessage("Resuelve el conflicto activo antes de seguir editando esta hoja.");
-    return true;
-  }, []);
+  // ── Store action shortcuts ───────────────────────────────────────────────
+  const { setStatus, setPages, setPage, setActivePageId, setSelectedEntryId,
+    setPageSource, setLastSavedAt, resetPageView,
+    setLogbooks, setActiveLogbookId } = useLogbookDataStore.getState();
+  const { setSaveState, setErrorMessage, markDirty: _markDirtyAction } = useSaveStore.getState();
+  const { setSyncOverview, setActivePageConflict, setIsResolvingConflict } = useSyncStore.getState();
 
+  // ── Helpers that use getState() to avoid stale closures in async code ───
+  const getDataState = () => useLogbookDataStore.getState();
+  const getSaveState = () => useSaveStore.getState();
+
+  // ── Internal helpers ─────────────────────────────────────────────────────
   const buildSummary = useCallback(
     (currentPage: LogbookPage, updatedAt: string, currentPages: readonly ExtendedLogbookPageSummary[]) => {
       const existingSummary = currentPages.find((summary) => summary.id === currentPage.id);
@@ -116,19 +110,25 @@ export const useLogbookPageEditor = () => {
     [buildSummary]
   );
 
+  const blockWhileConflicted = useCallback(() => {
+    if (!useSyncStore.getState().activePageConflict) {
+      return false;
+    }
+
+    setErrorMessage("Resuelve el conflicto activo antes de seguir editando esta hoja.");
+    return true;
+  }, [setErrorMessage]);
+
   const refreshSyncOverview = useCallback(async () => {
     const repository = repositoryRef.current;
-
-    if (!repository) {
-      return null;
-    }
+    if (!repository) return null;
 
     const nextSyncOverview = await repository.getSyncOverview();
     setSyncOverview(nextSyncOverview);
     return nextSyncOverview;
-  }, []);
+  }, [setSyncOverview]);
 
-  const refreshActivePageConflict = useCallback(async (pageId = activePageIdRef.current) => {
+  const refreshActivePageConflict = useCallback(async (pageId = getDataState().activePageId) => {
     const repository = repositoryRef.current;
 
     if (!repository || pageId === null) {
@@ -138,12 +138,12 @@ export const useLogbookPageEditor = () => {
 
     const nextConflict = await repository.getPageConflict(pageId);
 
-    if (activePageIdRef.current === pageId) {
+    if (getDataState().activePageId === pageId) {
       setActivePageConflict(nextConflict);
     }
 
     return nextConflict;
-  }, []);
+  }, [setActivePageConflict]);
 
   const loadPageIntoEditor = useCallback(
     async (
@@ -154,10 +154,7 @@ export const useLogbookPageEditor = () => {
       const repository = repositoryRef.current;
 
       if (!repository || pageId === null) {
-        setPage(null);
-        setActivePageId(null);
-        setSelectedEntryId(null);
-        setLastSavedAt(null);
+        resetPageView();
         setActivePageConflict(null);
         return null;
       }
@@ -165,10 +162,7 @@ export const useLogbookPageEditor = () => {
       const nextPage = await repository.getPage(pageId);
 
       if (!nextPage) {
-        setPage(null);
-        setActivePageId(null);
-        setSelectedEntryId(null);
-        setLastSavedAt(null);
+        resetPageView();
         setActivePageConflict(null);
         return null;
       }
@@ -191,44 +185,38 @@ export const useLogbookPageEditor = () => {
 
       return nextPage;
     },
-    []
+    [resetPageView, setActivePageConflict, setPage, setActivePageId, setSelectedEntryId, setLastSavedAt]
   );
 
   const syncRepository = useCallback(async () => {
     const runSync = async () => {
       const repository = repositoryRef.current;
+      if (!repository) return null;
 
-      if (!repository || API_BASE_URL.length === 0) {
-        return null;
-      }
-
-      const syncStartedAtRevision = latestEditRevisionRef.current;
-      const syncStartedForPageId = activePageIdRef.current;
+      const syncStartedAtRevision = getSaveState().editRevision;
+      const syncStartedForPageId = getDataState().activePageId;
       const syncingOverview = await repository.getSyncOverview();
-      setSyncOverview({
-        ...syncingOverview,
-        status: "syncing",
-        lastSyncError: null
-      });
+      setSyncOverview({ ...syncingOverview, status: "syncing", lastSyncError: null });
 
-      const nextSyncOverview = await repository.syncWithServer(API_BASE_URL);
+      const nextSyncOverview = await repository.syncWithServer();
       setSyncOverview(nextSyncOverview);
 
       const refreshedPages = await repository.listPages();
       setPages(refreshedPages);
 
+      const { saveState: currentSaveState } = getSaveState();
       const canRefreshActivePage =
         syncStartedForPageId !== null &&
-        activePageIdRef.current === syncStartedForPageId &&
-        latestEditRevisionRef.current === syncStartedAtRevision &&
-        saveStateRef.current !== "dirty" &&
-        saveStateRef.current !== "saving";
+        getDataState().activePageId === syncStartedForPageId &&
+        getSaveState().editRevision === syncStartedAtRevision &&
+        currentSaveState !== "dirty" &&
+        currentSaveState !== "saving";
 
       if (canRefreshActivePage) {
         const refreshedPage = await repository.getPage(syncStartedForPageId);
 
         if (refreshedPage) {
-          const refreshedSummary = refreshedPages.find((summary) => summary.id === syncStartedForPageId);
+          const refreshedSummary = refreshedPages.find((s) => s.id === syncStartedForPageId);
           setPage(refreshedPage);
           setSelectedEntryId((currentSelectedEntryId) => {
             if (
@@ -247,15 +235,14 @@ export const useLogbookPageEditor = () => {
         }
       }
 
-      await refreshActivePageConflict(activePageIdRef.current);
-
+      await refreshActivePageConflict(getDataState().activePageId);
       return nextSyncOverview;
     };
 
     const nextSync = syncQueueRef.current.catch(() => null).then(runSync);
     syncQueueRef.current = nextSync.catch(() => null);
     return nextSync;
-  }, [refreshActivePageConflict]);
+  }, [refreshActivePageConflict, setSyncOverview, setPages, setPage, setSelectedEntryId, setLastSavedAt]);
 
   const findDuplicateSheetSummary = useCallback(
     (currentPage: LogbookPage, currentPages: readonly ExtendedLogbookPageSummary[]) => {
@@ -276,18 +263,12 @@ export const useLogbookPageEditor = () => {
       setSelectedEntryId(nextSelectedEntryId);
 
       if (nextPages) {
-        setPages(nextPages);
+        setPages(nextPages as ExtendedLogbookPageSummary[]);
       }
 
-      setSaveState("dirty");
-      setEditRevision((current) => {
-        const nextRevision = current + 1;
-        latestEditRevisionRef.current = nextRevision;
-        return nextRevision;
-      });
-      setErrorMessage(null);
+      _markDirtyAction();
     },
-    []
+    [setPage, setActivePageId, setSelectedEntryId, setPages, _markDirtyAction]
   );
 
   const persistPageSnapshot = useCallback(async (snapshotPage: LogbookPage) => {
@@ -305,7 +286,7 @@ export const useLogbookPageEditor = () => {
 
       const activeSummary = nextPages.find((summary) => summary.id === snapshotPage.id);
 
-      if (activePageIdRef.current === snapshotPage.id) {
+      if (getDataState().activePageId === snapshotPage.id) {
         setLastSavedAt(activeSummary?.updatedAt ?? createUtcTimestamp());
       }
 
@@ -314,42 +295,37 @@ export const useLogbookPageEditor = () => {
       return nextPages;
     };
 
-    const nextSave = saveQueueRef.current.catch(() => pagesRef.current).then(queueSave);
-    saveQueueRef.current = nextSave.catch(() => pagesRef.current);
+    const currentPages = getDataState().pages;
+    const nextSave = saveQueueRef.current.catch(() => currentPages).then(queueSave);
+    saveQueueRef.current = nextSave.catch(() => currentPages);
     return nextSave;
-  }, [refreshSyncOverview]);
+  }, [refreshSyncOverview, setPages, setLastSavedAt, setPageSource]);
 
   const ensureCurrentPagePersisted = useCallback(async () => {
-    const currentPage = pageRef.current;
+    const { page: currentPage, pages: currentPages } = getDataState();
+    const { saveState: currentSaveState, editRevision: currentRevision } = getSaveState();
 
-    if (!currentPage) {
-      return pagesRef.current;
+    if (!currentPage) return currentPages;
+
+    if (currentSaveState === "saving") {
+      await saveQueueRef.current.catch(() => currentPages);
     }
 
-    if (saveStateRef.current === "saving") {
-      await saveQueueRef.current.catch(() => pagesRef.current);
-    }
-
-    if (saveStateRef.current !== "dirty") {
-      return pagesRef.current;
-    }
+    if (getSaveState().saveState !== "dirty") return getDataState().pages;
 
     let snapshotPage = currentPage;
-    let snapshotRevision = latestEditRevisionRef.current;
+    let snapshotRevision = currentRevision;
 
     try {
       setSaveState("saving");
       let nextPages = await persistPageSnapshot(snapshotPage);
 
-      while (latestEditRevisionRef.current > snapshotRevision) {
-        const latestPage = pageRef.current;
-
-        if (!latestPage) {
-          break;
-        }
+      while (getSaveState().editRevision > snapshotRevision) {
+        const latestPage = getDataState().page;
+        if (!latestPage) break;
 
         snapshotPage = latestPage;
-        snapshotRevision = latestEditRevisionRef.current;
+        snapshotRevision = getSaveState().editRevision;
         setSaveState("saving");
         nextPages = await persistPageSnapshot(snapshotPage);
       }
@@ -364,63 +340,45 @@ export const useLogbookPageEditor = () => {
       );
       throw error;
     }
-  }, [persistPageSnapshot, syncRepository]);
+  }, [persistPageSnapshot, syncRepository, setSaveState, setErrorMessage]);
 
+  // ── Effects ──────────────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
 
     const hydratePage = async () => {
       try {
         const repository = repositoryRef.current;
-
-        if (!repository) {
-          throw new Error("No se pudo iniciar el repositorio local del navegador.");
-        }
+        if (!repository) throw new Error("No se pudo iniciar el repositorio local del navegador.");
 
         const summaries = await repository.listPages();
         const repositorySyncOverview = await repository.getSyncOverview();
+        const storedLogbooks = await repository.listLogbooks();
+        const storedActiveLogbookId = await repository.getActiveLogbookId();
 
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         setSyncOverview(repositorySyncOverview);
+        setLogbooks(storedLogbooks);
+        setActiveLogbookId(storedActiveLogbookId);
 
         if (summaries.length === 0) {
-          const seededAt = createUtcTimestamp();
-          const seededPage = createSampleLogbookPageInstance(sampleLogbookPage, seededAt);
-          await repository.savePage(seededPage);
-
-          if (cancelled) {
-            return;
-          }
-
-          const seededSummaries = await repository.listPages();
-          const seededSyncOverview = await repository.getSyncOverview();
-
-          setPages(seededSummaries);
-          setPage(seededPage);
-          setActivePageId(seededPage.id);
-          setSelectedEntryId(seededPage.entries[0]?.id ?? null);
+          setPages([]);
+          setPage(null);
+          setActivePageId(null);
+          setSelectedEntryId(null);
           setStatus("ready");
           setSaveState("saved");
-          setPageSource("seed");
-          setLastSavedAt(seededAt);
-          setSyncOverview(seededSyncOverview);
+          setPageSource("local");
+          setLastSavedAt(null);
           return;
         }
 
         const firstSummary = summaries[0];
-
-        if (!firstSummary) {
-          throw new Error("No se encontro una hoja inicial en el almacenamiento local.");
-        }
+        if (!firstSummary) throw new Error("No se encontro una hoja inicial en el almacenamiento local.");
 
         const initialPage = await repository.getPage(firstSummary.id);
-
-        if (!initialPage || cancelled) {
-          return;
-        }
+        if (!initialPage || cancelled) return;
 
         setPages(summaries);
         setPage(initialPage);
@@ -439,9 +397,7 @@ export const useLogbookPageEditor = () => {
           void syncRepository();
         }
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         setStatus("error");
         setSaveState("error");
@@ -453,17 +409,18 @@ export const useLogbookPageEditor = () => {
       }
     };
 
+    if (!repositoryRef.current) return;
+
     void hydratePage();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pilotId drives repository creation; syncRepository is stable
+  }, [pilotId]);
 
   useEffect(() => {
-    if (!page || status !== "ready" || saveState !== "dirty") {
-      return undefined;
-    }
+    if (!page || status !== "ready" || saveState !== "dirty") return undefined;
 
     const timeoutId = window.setTimeout(() => {
       void ensureCurrentPagePersisted().catch((error) => {
@@ -479,33 +436,23 @@ export const useLogbookPageEditor = () => {
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [ensureCurrentPagePersisted, page, saveState, status, editRevision]);
+  }, [ensureCurrentPagePersisted, page, saveState, status, editRevision, setSaveState, setErrorMessage]);
 
   useEffect(() => {
     const persistOnExit = () => {
-      if (saveStateRef.current !== "dirty") {
-        return;
-      }
-
-      void ensureCurrentPagePersisted().catch(() => {
-        return undefined;
-      });
+      if (getSaveState().saveState !== "dirty") return;
+      void ensureCurrentPagePersisted().catch(() => undefined);
     };
 
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (saveStateRef.current !== "dirty") {
-        return;
-      }
-
+      if (getSaveState().saveState !== "dirty") return;
       persistOnExit();
       event.preventDefault();
       event.returnValue = "";
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
-        persistOnExit();
-      }
+      if (document.visibilityState === "hidden") persistOnExit();
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -520,52 +467,43 @@ export const useLogbookPageEditor = () => {
   }, [ensureCurrentPagePersisted]);
 
   useEffect(() => {
-    const handleOnline = () => {
-      void syncRepository();
-    };
-
+    const handleOnline = () => { void syncRepository(); };
     window.addEventListener("online", handleOnline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-    };
+    return () => { window.removeEventListener("online", handleOnline); };
   }, [syncRepository]);
 
   useEffect(() => {
     void refreshActivePageConflict(activePageId);
   }, [activePageId, refreshActivePageConflict]);
 
+  // ── Derived state ────────────────────────────────────────────────────────
   const selectedEntry = useMemo(() => {
-    if (!page || !selectedEntryId) {
-      return null;
-    }
-
+    if (!page || !selectedEntryId) return null;
     return page.entries.find((entry) => entry.id === selectedEntryId) ?? null;
   }, [page, selectedEntryId]);
 
-  const rollups = useMemo(() => {
-    return page ? calculatePageRollups(page) : null;
-  }, [page]);
+  const rollups = useMemo(() => (page ? calculatePageRollups(page) : null), [page]);
 
-  const viewModel = useMemo(() => {
-    return page && rollups ? createLogbookViewModel(page, rollups) : null;
-  }, [page, rollups]);
+  const viewModel = useMemo(
+    () => (page && rollups ? createLogbookViewModel(page, rollups) : null),
+    [page, rollups]
+  );
 
+  // ── Public callbacks ─────────────────────────────────────────────────────
   const selectEntry = useCallback((entryId: string) => {
     setSelectedEntryId(entryId);
-  }, []);
+  }, [setSelectedEntryId]);
 
   const addEntry = useCallback(() => {
-    if (!page || blockWhileConflicted()) {
-      return;
-    }
+    const currentPage = getDataState().page;
+    if (!currentPage || blockWhileConflicted()) return;
 
     const now = createUtcTimestamp();
-    const latestEntry = page.entries.at(-1);
+    const latestEntry = currentPage.entries.at(-1);
     const draft = createEntryDraft({
-      pageId: page.id,
+      pageId: currentPage.id,
       now,
-      lineNumber: page.entries.length + 1,
+      lineNumber: currentPage.entries.length + 1,
       defaults: {
         date: latestEntry?.date ?? getTodayIsoDate(),
         aircraftModel: latestEntry?.aircraftModel ?? "C172",
@@ -576,81 +514,66 @@ export const useLogbookPageEditor = () => {
       }
     });
 
-    const nextPage = insertEntry(page, draft, { now });
+    const nextPage = insertEntry(currentPage, draft, { now });
     markDirty(nextPage, draft.id);
-  }, [blockWhileConflicted, markDirty, page]);
+  }, [blockWhileConflicted, markDirty]);
 
   const applyEntryPatch = useCallback(
     (entryId: string, patch: FlightEntryPatch) => {
-      if (!page || blockWhileConflicted()) {
-        return;
-      }
+      const currentPage = getDataState().page;
+      if (!currentPage || blockWhileConflicted()) return;
 
-      const nextPage = updateEntry(page, entryId, patch, {
-        now: createUtcTimestamp()
-      });
-
+      const nextPage = updateEntry(currentPage, entryId, patch, { now: createUtcTimestamp() });
       markDirty(nextPage, entryId);
     },
-    [blockWhileConflicted, markDirty, page]
+    [blockWhileConflicted, markDirty]
   );
 
   const applyPageMetadataPatch = useCallback(
     (patch: Partial<LogbookPage>) => {
-      if (!page) {
-        return null;
-      }
+      const { page: currentPage, pages: currentPages, selectedEntryId: currentEntryId } = getDataState();
+      if (!currentPage) return null;
 
       if (blockWhileConflicted()) {
         return "Resuelve el conflicto activo antes de modificar la metadata de esta hoja.";
       }
 
-      const nextPage = updatePageMetadata(page, patch);
+      const nextPage = updatePageMetadata(currentPage, patch);
 
-      if (findDuplicateSheetSummary(nextPage, pages)) {
+      if (findDuplicateSheetSummary(nextPage, currentPages)) {
         return buildDuplicateSheetMessage(nextPage.year, nextPage.sheetNumber);
       }
 
       const optimisticUpdatedAt = createUtcTimestamp();
-      const nextPages = mergeSummary(nextPage, optimisticUpdatedAt, pages);
-      markDirty(nextPage, selectedEntryId, nextPages);
+      const nextPages = mergeSummary(nextPage, optimisticUpdatedAt, currentPages);
+      markDirty(nextPage, currentEntryId, nextPages);
 
       return null;
     },
-    [blockWhileConflicted, findDuplicateSheetSummary, markDirty, mergeSummary, page, pages, selectedEntryId]
+    [blockWhileConflicted, findDuplicateSheetSummary, markDirty, mergeSummary]
   );
 
   const deleteSelectedEntry = useCallback(() => {
-    if (!page || !selectedEntryId || blockWhileConflicted()) {
-      return;
-    }
+    const { page: currentPage, selectedEntryId: currentEntryId } = getDataState();
+    if (!currentPage || !currentEntryId || blockWhileConflicted()) return;
 
-    const removedIndex = page.entries.findIndex((entry) => entry.id === selectedEntryId);
-    const nextPage = removeEntry(page, selectedEntryId, {
-      now: createUtcTimestamp()
-    });
-
+    const removedIndex = currentPage.entries.findIndex((entry) => entry.id === currentEntryId);
+    const nextPage = removeEntry(currentPage, currentEntryId, { now: createUtcTimestamp() });
     const nextSelectedEntryId =
       nextPage.entries[removedIndex]?.id ?? nextPage.entries[removedIndex - 1]?.id ?? null;
 
     markDirty(nextPage, nextSelectedEntryId);
-  }, [blockWhileConflicted, markDirty, page, selectedEntryId]);
+  }, [blockWhileConflicted, markDirty]);
 
   const openPage = useCallback(
     async (pageId: string) => {
       const repository = repositoryRef.current;
-
-      if (!repository || pageId === activePageId) {
-        return;
-      }
+      if (!repository || pageId === getDataState().activePageId) return;
 
       await ensureCurrentPagePersisted();
 
       const nextPage = await repository.getPage(pageId);
-
-      if (!nextPage) {
-        return;
-      }
+      if (!nextPage) return;
 
       setPage(nextPage);
       setActivePageId(nextPage.id);
@@ -658,29 +581,71 @@ export const useLogbookPageEditor = () => {
       setSaveState("saved");
       setPageSource("local");
       setLastSavedAt(
-        pages.find((summary) => summary.id === pageId)?.updatedAt ?? createUtcTimestamp()
+        getDataState().pages.find((summary) => summary.id === pageId)?.updatedAt ?? createUtcTimestamp()
       );
       setErrorMessage(null);
     },
-    [activePageId, ensureCurrentPagePersisted, pages]
+    [ensureCurrentPagePersisted, setPage, setActivePageId, setSelectedEntryId, setSaveState,
+      setPageSource, setLastSavedAt, setErrorMessage]
   );
 
   const createPage = useCallback(async () => {
-    if (!page || blockWhileConflicted()) {
+    const currentPage = getDataState().page;
+    if (blockWhileConflicted()) return;
+
+    if (!currentPage) {
+      const repository = repositoryRef.current;
+      if (!repository) return;
+
+      const now = createUtcTimestamp();
+      const pageId = createEntityId("page");
+      const firstPage: LogbookPage = {
+        id: pageId,
+        logbookId: null,
+        year: new Date().getFullYear(),
+        sheetNumber: 1,
+        bookNumber: null,
+        referenceImagePath: null,
+        previousTotals: createEmptyTotals(),
+        entries: []
+      };
+      const draft = createEntryDraft({
+        pageId,
+        now,
+        lineNumber: 1,
+        defaults: {
+          date: getTodayIsoDate(),
+          aircraftModel: "C172",
+          aircraftRegistration: "XXXX",
+          from: "XXXX",
+          to: "XXXX",
+          remarks: "Nueva entrada"
+        }
+      });
+      const nextPage = insertEntry(firstPage, draft, { now });
+      await repository.savePage(nextPage);
+      const nextPages = await repository.listPages();
+      setPages(nextPages as ExtendedLogbookPageSummary[]);
+      setPage(nextPage);
+      setActivePageId(nextPage.id);
+      setSelectedEntryId(draft.id);
+      setSaveState("saved");
+      setPageSource("local");
+      setLastSavedAt(now);
+      await refreshSyncOverview();
+      void syncRepository();
       return;
     }
 
     const currentPages = await ensureCurrentPagePersisted();
     const now = createUtcTimestamp();
     const nextSheetNumber = currentPages.reduce((maxSheetNumber, summary) => {
-      if (summary.year !== page.year) {
-        return maxSheetNumber;
-      }
-
+      if (summary.year !== currentPage.year) return maxSheetNumber;
       return Math.max(maxSheetNumber, summary.sheetNumber);
-    }, page.sheetNumber);
-    const nextPageBase = createNextLogbookPage(page, now);
-    const latestEntry = page.entries.at(-1);
+    }, currentPage.sheetNumber);
+
+    const nextPageBase = createNextLogbookPage(currentPage, now);
+    const latestEntry = currentPage.entries.at(-1);
     const draft = createEntryDraft({
       pageId: nextPageBase.id,
       now,
@@ -694,60 +659,41 @@ export const useLogbookPageEditor = () => {
         remarks: "Nueva hoja local"
       }
     });
-    const nextPage = insertEntry(
-      {
-        ...nextPageBase,
-        sheetNumber: nextSheetNumber + 1
-      },
-      draft,
-      { now }
-    );
+    const nextPage = insertEntry({ ...nextPageBase, sheetNumber: nextSheetNumber + 1 }, draft, { now });
     const nextPages = mergeSummary(nextPage, now, currentPages);
 
     markDirty(nextPage, draft.id, nextPages);
     setPageSource("local");
-  }, [blockWhileConflicted, ensureCurrentPagePersisted, markDirty, mergeSummary, page]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stable store setters
+  }, [blockWhileConflicted, ensureCurrentPagePersisted, markDirty, mergeSummary, setPageSource, refreshSyncOverview, syncRepository]);
 
   const deleteActivePage = useCallback(async () => {
     const repository = repositoryRef.current;
+    const { page: currentPage, pages: currentPages } = getDataState();
+    if (!repository || !currentPage || blockWhileConflicted()) return;
 
-    if (!repository || !page || blockWhileConflicted()) {
-      return;
-    }
-
-    await repository.deletePage(page.id);
+    await repository.deletePage(currentPage.id);
     const remainingSummaries = await repository.listPages();
     await refreshSyncOverview();
 
     if (remainingSummaries.length === 0) {
-      const seededAt = createUtcTimestamp();
-      const seededPage = createSampleLogbookPageInstance(sampleLogbookPage, seededAt);
-      await repository.savePage(seededPage);
-      const seededSummaries = await repository.listPages();
-      await refreshSyncOverview();
-      setPages(seededSummaries);
-      setPage(seededPage);
-      setActivePageId(seededPage.id);
-      setSelectedEntryId(seededPage.entries[0]?.id ?? null);
+      setPages([]);
+      setPage(null);
+      setActivePageId(null);
+      setSelectedEntryId(null);
       setSaveState("saved");
-      setPageSource("seed");
-      setLastSavedAt(seededAt);
-      void syncRepository();
+      setPageSource("local");
+      setLastSavedAt(null);
+      setErrorMessage(null);
       return;
     }
 
-    const currentIndex = pages.findIndex((summary) => summary.id === page.id);
+    const currentIndex = currentPages.findIndex((summary) => summary.id === currentPage.id);
     const nextSummary = remainingSummaries[currentIndex] ?? remainingSummaries[currentIndex - 1] ?? null;
-
-    if (!nextSummary) {
-      return;
-    }
+    if (!nextSummary) return;
 
     const nextPage = await repository.getPage(nextSummary.id);
-
-    if (!nextPage) {
-      return;
-    }
+    if (!nextPage) return;
 
     setPages(remainingSummaries);
     setPage(nextPage);
@@ -758,44 +704,85 @@ export const useLogbookPageEditor = () => {
     setLastSavedAt(nextSummary.updatedAt);
     setErrorMessage(null);
     void syncRepository();
-  }, [blockWhileConflicted, page, pages, refreshSyncOverview, syncRepository]);
+  }, [blockWhileConflicted, refreshSyncOverview, syncRepository,
+    setPages, setPage, setActivePageId, setSelectedEntryId, setSaveState, setPageSource, setLastSavedAt, setErrorMessage]);
 
   const resetAllLocalData = useCallback(async () => {
     const repository = repositoryRef.current;
-
-    if (!repository) {
-      return;
-    }
-
+    if (!repository) return;
     await repository.clearPages();
-    const seededAt = createUtcTimestamp();
-    const seededPage = createSampleLogbookPageInstance(sampleLogbookPage, seededAt);
-    await repository.savePage(seededPage);
-    const seededSummaries = await repository.listPages();
     await refreshSyncOverview();
-    setPages(seededSummaries);
-    setPage(seededPage);
-    setActivePageId(seededPage.id);
-    setSelectedEntryId(seededPage.entries[0]?.id ?? null);
+    setPages([]);
+    setPage(null);
+    setActivePageId(null);
+    setSelectedEntryId(null);
     setSaveState("saved");
-    setPageSource("seed");
-    setLastSavedAt(seededAt);
+    setPageSource("local");
+    setLastSavedAt(null);
     setErrorMessage(null);
     void syncRepository();
-  }, [refreshSyncOverview, syncRepository]);
+  }, [refreshSyncOverview, syncRepository,
+    setPages, setPage, setActivePageId, setSelectedEntryId, setSaveState, setPageSource, setLastSavedAt, setErrorMessage]);
 
-  const syncNow = useCallback(async () => {
-    return syncRepository();
-  }, [syncRepository]);
+  const selectLogbook = useCallback(
+    async (logbookId: string) => {
+      const repository = repositoryRef.current;
+      if (!repository) return;
+
+      await repository.setActiveLogbookId(logbookId);
+      setActiveLogbookId(logbookId);
+    },
+    [setActiveLogbookId]
+  );
+
+  const createNewLogbook = useCallback(
+    async (title: string, pilotId: string) => {
+      const repository = repositoryRef.current;
+      if (!repository) return;
+
+      const now = createUtcTimestamp();
+      const logbook = createLogbook({ title, pilotId, now });
+      await repository.saveLogbook(logbook);
+      await repository.setActiveLogbookId(logbook.id);
+      const nextLogbooks = await repository.listLogbooks();
+      setLogbooks(nextLogbooks);
+      setActiveLogbookId(logbook.id);
+    },
+    [setLogbooks, setActiveLogbookId]
+  );
+
+  const syncNow = useCallback(async () => syncRepository(), [syncRepository]);
+
+  const exportToExcel = useCallback(async (pilotName?: string): Promise<void> => {
+    const repository = repositoryRef.current;
+    if (!repository) return;
+
+    const summaries = await repository.listPages();
+    const fullPages = await Promise.all(summaries.map((s) => repository.getPage(s.id)));
+    const allPages = fullPages.filter((p): p is LogbookPage => p !== null);
+
+    const { generateXlsxBuffer } = await import("./export/logbook-xlsx");
+    const buffer = await generateXlsxBuffer(allPages, pilotName);
+
+    const blob = new Blob([buffer.buffer as ArrayBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `bitacora-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  }, []);
 
   const resolveActivePageConflict = useCallback(
-    async (resolution: BrowserLogbookPageConflictResolution) => {
+    async (resolution: ApiLogbookPageConflictResolution) => {
       const repository = repositoryRef.current;
-      const currentActivePageId = activePageIdRef.current;
+      const currentActivePageId = getDataState().activePageId;
 
-      if (!repository || currentActivePageId === null) {
-        return;
-      }
+      if (!repository || currentActivePageId === null) return;
 
       const shouldResync =
         resolution === "keep_local_and_resync" || resolution === "delete_locally_again";
@@ -804,37 +791,38 @@ export const useLogbookPageEditor = () => {
       setErrorMessage(null);
 
       try {
-        const currentPageIndex = pagesRef.current.findIndex((summary) => summary.id === currentActivePageId);
+        const currentPageIndex = getDataState().pages.findIndex((s) => s.id === currentActivePageId);
 
         await repository.resolvePageConflict(currentActivePageId, resolution);
 
-        let nextPages = await repository.listPages();
-        let nextPageSource: LogbookPageSource = "local";
-        let nextShouldResync = shouldResync;
+        const nextPages = await repository.listPages();
+        const nextPageSource: LogbookPageSource = "local";
+        const nextShouldResync = shouldResync;
 
         if (nextPages.length === 0) {
-          const seededAt = createUtcTimestamp();
-          const seededPage = createSampleLogbookPageInstance(sampleLogbookPage, seededAt);
-
-          await repository.savePage(seededPage);
-
-          nextPages = await repository.listPages();
-          nextPageSource = "seed";
-          nextShouldResync = true;
+          setPages([]);
+          setPage(null);
+          setActivePageId(null);
+          setSelectedEntryId(null);
+          setSaveState("saved");
+          setPageSource("local");
+          setLastSavedAt(null);
+          setErrorMessage(null);
+          return;
         }
 
         setPages(nextPages);
         setSaveState("saved");
         setPageSource(nextPageSource);
 
-        const resolvedPageStillExists = nextPages.some((summary) => summary.id === currentActivePageId);
+        const resolvedPageStillExists = nextPages.some((s) => s.id === currentActivePageId);
         const fallbackSummary =
           nextPages[currentPageIndex] ?? nextPages[currentPageIndex - 1] ?? nextPages[0] ?? null;
         const nextActivePageId = resolvedPageStillExists
           ? currentActivePageId
           : fallbackSummary?.id ?? null;
 
-        await loadPageIntoEditor(nextActivePageId, nextPages, selectedEntryId);
+        await loadPageIntoEditor(nextActivePageId, nextPages, getDataState().selectedEntryId);
 
         if (nextShouldResync) {
           await syncRepository();
@@ -850,9 +838,12 @@ export const useLogbookPageEditor = () => {
         setIsResolvingConflict(false);
       }
     },
-    [loadPageIntoEditor, refreshActivePageConflict, refreshSyncOverview, selectedEntryId, syncRepository]
+     
+    [loadPageIntoEditor, refreshActivePageConflict, refreshSyncOverview, syncRepository,
+      setIsResolvingConflict, setErrorMessage, setPages, setSaveState, setPageSource, setPage, setActivePageId, setSelectedEntryId, setLastSavedAt]
   );
 
+  // ── Return (same API as before) ──────────────────────────────────────────
   return {
     activePageId,
     activePageConflict,
@@ -867,7 +858,10 @@ export const useLogbookPageEditor = () => {
     errorMessage,
     isResolvingConflict,
     syncOverview,
+    logbooks,
+    activeLogbookId,
     syncNow,
+    exportToExcel,
     resolveActivePageConflict,
     openPage,
     createPage,
@@ -877,6 +871,8 @@ export const useLogbookPageEditor = () => {
     addEntry,
     applyEntryPatch,
     applyPageMetadataPatch,
-    deleteSelectedEntry
+    deleteSelectedEntry,
+    selectLogbook,
+    createNewLogbook
   };
 };

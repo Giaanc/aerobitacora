@@ -67,6 +67,7 @@ export interface NumericTotals {
 
 export interface LogbookPage {
   id: EntityId;
+  logbookId: EntityId | null;
   year: number;
   sheetNumber: number;
   bookNumber: number | null;
@@ -74,6 +75,14 @@ export interface LogbookPage {
   previousTotals: NumericTotals;
   transcribedPageTotals?: NumericTotals;
   entries: FlightEntry[];
+}
+
+export interface Logbook {
+  id: EntityId;
+  pilotId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PageRollups {

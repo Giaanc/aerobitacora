@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model SyncRevision {
+  id    Int @id @default(1)
+  value Int @default(0)
+
+  @@map("sync_revision")
+}
+
+model StoredPage {
+  id             String  @id
+  pilotId        String  @map("pilot_id")
+  logbookId      String? @map("logbook_id")
+  payload        Json
+  serverRevision Int     @map("server_revision")
+  updatedAt      String  @map("updated_at")
+  deletedAt      String? @map("deleted_at")
+
+  pilot   Pilot    @relation(fields: [pilotId], references: [id])
+  logbook Logbook? @relation(fields: [logbookId], references: [id])
+
+  @@index([pilotId])
+  @@index([logbookId])
+  @@map("stored_pages")
+}
+
+model Logbook {
+  id        String @id
+  pilotId   String @map("pilot_id")
+  title     String
+  createdAt String @map("created_at")
+  updatedAt String @map("updated_at")
+
+  pilot Pilot        @relation(fields: [pilotId], references: [id])
+  pages StoredPage[]
+
+  @@index([pilotId])
+  @@map("logbooks")
+}
+
+model ChangeLogEntry {
+  id         Int     @id @default(autoincrement())
+  pilotId    String  @map("pilot_id")
+  revision   Int
+  entityName String  @map("entity_name")
+  entityId   String  @map("entity_id")
+  changedAt  String  @map("changed_at")
+  deletedAt  String? @map("deleted_at")
+
+  pilot Pilot @relation(fields: [pilotId], references: [id])
+
+  @@index([pilotId, revision])
+  @@map("sync_changelog")
+}
+
+model Pilot {
+  id            String  @id @default(uuid())
+  email         String  @unique
+  passwordHash  String  @map("password_hash")
+  name          String?
+  licenseNumber String? @map("license_number")
+  createdAt     String  @map("created_at")
+  updatedAt     String  @map("updated_at")
+
+  pages            StoredPage[]
+  logbooks         Logbook[]
+  changeLogEntries ChangeLogEntry[]
+
+  @@map("pilots")
+}
