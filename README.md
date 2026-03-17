@@ -1,64 +1,137 @@
 # AeroBitacora
 
-Monorepo inicial para una bitacora de vuelo offline-first con web, mobile y API.
+Bitacora de vuelo digital para pilotos colombianos, basada en el formato OACI de 33 columnas. Aplicacion web con backend SQLite, diseñada para registrar horas de vuelo, aterrizajes, condiciones IFR, travesias y mas.
 
-## Stack
+**Demo en vivo:** [aerobitacora.giaanc.cl](https://aerobitacora.giaanc.cl)
 
-- `apps/web`: Next.js + TypeScript
-- `apps/mobile`: Expo React Native + TypeScript
-- `apps/api`: NestJS + TypeScript
-- `packages/shared`: dominio, zod, helpers de tiempo y contratos de sync
-- `packages/config`: configuracion compartida
+## Arquitectura
 
-## Primer objetivo
+```
+apps/web      → Next.js 16 (frontend web)
+apps/api      → NestJS (backend REST + sync API)
+apps/mobile   → Expo React Native (iOS/Android, en desarrollo)
+packages/shared → Dominio, schemas Zod, utilidades compartidas
+packages/config → Configuracion ESLint compartida
+```
 
-Dejar `pnpm turbo run build` en verde sin bloquear el avance por Android SDK, Cloudflare o VPS.
+## Stack tecnico
 
-## Comandos
+| Capa | Tecnologia |
+|------|-----------|
+| Frontend | Next.js 16, React 19, CSS puro (sin Tailwind) |
+| Backend | NestJS 11, Prisma 7, SQLite |
+| Auth | JWT (httpOnly cookies web, Bearer token mobile) |
+| Seguridad | Helmet, rate limiting, bcrypt, ValidationPipe |
+| Testing | Playwright E2E, Vitest (mobile) |
+| Infra | Vultr VPS, PM2, Nginx, Cloudflare DNS |
+| Monorepo | pnpm workspaces, Turborepo |
+
+## Inicio rapido
 
 ```bash
+# Instalar dependencias
 pnpm install
-pnpm dev:stack
-pnpm build
-pnpm typecheck
-pnpm test:web
+
+# Levantar web + API (SQLite se crea automaticamente)
 pnpm dev:web
-pnpm dev:web:only
-pnpm dev:mobile
+
+# O levantar solo la API
 pnpm dev:api
 ```
 
-- `pnpm dev:web`: levanta la web y la API en paralelo. Es el comando recomendado para probar login, registro, sync y exportacion.
-- `pnpm dev:stack`: prepara `apps/api/.env` si falta, verifica PostgreSQL, aplica migraciones Prisma y luego levanta `web + api`.
-- `pnpm dev:web:only`: levanta solo Next.js. Si usas este modo, auth/sync/export fallaran mientras la API no este disponible en `http://localhost:3001`.
-- `pnpm dev:api`: levanta solo NestJS en `http://localhost:3001`.
+La API crea automaticamente el archivo SQLite (`apps/api/aerobitacora.db`) y ejecuta las migraciones al arrancar. No necesitas configurar nada.
 
-## Persistencia local de cuentas y sync
-
-- Si `apps/api` arranca **sin** `DATABASE_URL`, Nest usa stores en memoria para auth y sync.
-- En ese modo, las cuentas creadas por registro y los datos remotos desaparecen al reiniciar `apps/api`.
-- La persistencia SQL del backend ya contempla `pilots`, `logbooks`, `stored_pages`, `sync_changelog` y `sync_revision` via Prisma/PostgreSQL.
-- Para persistencia local real:
+### Cuenta demo
 
 ```bash
-copy apps\\api\\.env.example apps\\api\\.env
-pnpm --filter @aerobitacora/api db:migrate
-pnpm dev:web
+# Crear la cuenta demo con datos de ejemplo
+cd apps/api
+pnpm run db:seed
 ```
 
-- Despues de eso, `apps/api/.env` debe apuntar a una instancia PostgreSQL valida y las cuentas dejaran de perderse al reiniciar `apps/api`.
-- Si quieres hacerlo en una sola orden desde Windows, usa `pnpm dev:stack`.
-- `pnpm dev:stack` no usa Docker: espera una instancia PostgreSQL nativa o remota segun `DATABASE_URL`.
+Credenciales: `demo@aerobitacora.com` / `demo1234`
 
-## E2E web
+## Comandos
+
+| Comando | Descripcion |
+|---------|------------|
+| `pnpm dev:web` | Levanta web (3100) + API (3001) en paralelo |
+| `pnpm dev:api` | Solo la API NestJS |
+| `pnpm build` | Build de todo el monorepo |
+| `pnpm lint` | ESLint en todos los paquetes |
+| `pnpm typecheck` | TypeScript check en todos los paquetes |
+| `pnpm test:web` | E2E tests con Playwright |
+
+## Base de datos
+
+SQLite via Prisma. El archivo de base de datos se crea en `apps/api/aerobitacora.db`.
 
 ```bash
-pnpm --filter @aerobitacora/web exec playwright install chromium
-pnpm test:web
+# Aplicar migraciones (se hace automaticamente al arrancar)
+pnpm --filter @aerobitacora/api exec prisma migrate deploy
+
+# Seed con datos demo
+pnpm --filter @aerobitacora/api run db:seed
+
+# Abrir Prisma Studio (explorador visual)
+pnpm --filter @aerobitacora/api exec prisma studio
 ```
 
-La suite E2E levanta `apps/web` en modo productivo sobre un puerto local fijo para reducir flakes.
+### Schema
 
-## Referencia funcional
+- **pilots** — Usuarios con email, password (bcrypt), licencia
+- **logbooks** — Bitacoras por piloto
+- **stored_pages** — Hojas de vuelo con entries como JSON
+- **sync_changelog** — Log de cambios para sincronizacion
+- **sync_revision** — Contador global de revisiones
 
-La imagen `logbook-page.png` en la raiz se usa como referencia para la primera version digital de la hoja.
+## API Endpoints
+
+| Metodo | Ruta | Descripcion |
+|--------|------|------------|
+| POST | `/v1/auth/register` | Registro de piloto |
+| POST | `/v1/auth/login` | Login (retorna JWT) |
+| GET | `/v1/auth/me` | Perfil del piloto autenticado |
+| GET | `/v1/pages` | Listar hojas del piloto |
+| GET | `/v1/pages/:id` | Obtener hoja completa |
+| POST | `/v1/pages` | Crear/actualizar hoja |
+| DELETE | `/v1/pages/:id` | Eliminar hoja |
+| GET | `/v1/logbooks` | Listar bitacoras |
+| POST | `/v1/logbooks` | Crear bitacora |
+| POST | `/v1/sync` | Sincronizacion (mobile offline-first) |
+
+Todos los endpoints (excepto auth) requieren JWT.
+
+## Seguridad
+
+- Contraseñas hasheadas con **bcrypt** (salt rounds 10)
+- JWT con secret obligatorio en produccion
+- **Helmet** para headers HTTP de seguridad
+- **Rate limiting**: 20 req/min global, 5/min registro, 10/min login
+- **ValidationPipe** con DTOs (class-validator)
+- CORS configurado con origen restringido
+
+## Deploy
+
+El deploy se hace via GitHub Actions al hacer push a `main`:
+
+1. CI valida build + lint + typecheck
+2. CD conecta por SSH al VPS y ejecuta pull + build + PM2 reload
+
+```bash
+# Deploy manual al VPS
+ssh root@64.176.15.110
+cd /opt/aerobitacora
+git pull origin main
+pnpm install --frozen-lockfile
+pnpm build
+pm2 reload ecosystem.config.cjs
+```
+
+## Referencia
+
+La imagen `logbook-page.png` en la raiz del repositorio es la referencia visual de la bitacora OACI colombiana con las 33 columnas.
+
+## Licencia
+
+Privado. Todos los derechos reservados.
