@@ -3,8 +3,14 @@ import { execSync } from "child_process";
 import { Logger } from "@nestjs/common";
 import { createApp } from "./app.factory";
 
-// Ensure DATABASE_URL always has a default before NestJS modules load
-process.env.DATABASE_URL ??= "file:./aerobitacora.db";
+import { resolve } from "path";
+
+// Ensure DATABASE_URL always has a default before NestJS modules load.
+// Use an absolute path so the DB file is always in apps/api/ regardless of CWD.
+if (!process.env.DATABASE_URL) {
+  const dbPath = resolve(__dirname, "..", "aerobitacora.db");
+  process.env.DATABASE_URL = `file:${dbPath}`;
+}
 
 async function bootstrap() {
   const logger = new Logger("Bootstrap");
