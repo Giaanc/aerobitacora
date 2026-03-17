@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import type { INestApplication } from "@nestjs/common";
-import { NestFactory, ValidationPipe } from "@nestjs/core";
+import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "./common/http-exception.filter";
 import { RequestLoggerInterceptor } from "./common/request-logger.interceptor";
