@@ -123,7 +123,7 @@ export function LogbookSheetManager({
         <button
           className="ghost-action"
           onClick={() => {
-            if (window.confirm("Se borraran todas las hojas locales y se restaurara una demo nueva.")) {
+            if (window.confirm("Se borraran todas las hojas locales. Esta accion no se puede deshacer.")) {
               onResetAllLocalData();
             }
           }}

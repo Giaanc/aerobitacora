@@ -33,7 +33,7 @@ export function LogbookEditor() {
     );
   }
 
-  if (editor.status === "error" || !editor.viewModel) {
+  if (editor.status === "error") {
     return (
       <main className="page-shell">
         <section className="hero-card state-card">
@@ -45,10 +45,35 @@ export function LogbookEditor() {
     );
   }
 
+  const { viewModel } = editor;
+
+  if (editor.status === "ready" && !viewModel) {
+    return (
+      <main className="page-shell">
+        <section className="hero-card state-card">
+          <span className="hero-kicker">AeroBitacora / sin hojas</span>
+          <h1 className="hero-title">Tu bitacora esta vacia.</h1>
+          <p className="hero-copy">
+            Crea tu primera hoja para comenzar a registrar tus vuelos.
+          </p>
+          <button
+            className="primary-action"
+            onClick={() => { void editor.createPage(); }}
+            type="button"
+          >
+            Crear primera hoja
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  if (!viewModel) return null;
+
   return (
     <main className="page-shell">
       <LogbookShell
-        header={<LogbookHeader viewModel={editor.viewModel} onExportExcel={editor.exportToExcel} />}
+        header={<LogbookHeader viewModel={viewModel} onExportExcel={editor.exportToExcel} />}
         sidebarOpen={drawerOpen}
         onCloseSidebar={() => setDrawerOpen(false)}
         aside={
@@ -84,7 +109,7 @@ export function LogbookEditor() {
             <LogbookTotalsPanel
               pageSource={editor.pageSource}
               syncOverview={editor.syncOverview}
-              viewModel={editor.viewModel}
+              viewModel={viewModel}
             />
             {editor.logbooks.length > 0 && (
               <LogbookSelector
@@ -132,7 +157,7 @@ export function LogbookEditor() {
             selectedEntryId={editor.selectedEntry?.id ?? null}
             sidebarOpen={drawerOpen}
             syncOverview={editor.syncOverview}
-            viewModel={editor.viewModel}
+            viewModel={viewModel}
           />
         </div>
       </LogbookShell>
