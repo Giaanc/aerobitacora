@@ -31,17 +31,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Setup database and seed
-        run: |
-          cd apps/api
-          npx prisma migrate deploy
-          pnpm run db:seed
-
       - name: Install Playwright browsers
         run: pnpm --filter @aerobitacora/web exec playwright install --with-deps chromium
 
       - name: Build
         run: pnpm build
+
+      - name: Setup database and seed
+        run: |
+          cd apps/api
+          npx prisma migrate deploy
+          pnpm run db:seed
 
       - name: Lint
         run: pnpm lint
