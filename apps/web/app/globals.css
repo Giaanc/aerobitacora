@@ -604,10 +604,12 @@ a {
   transition: margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Optional: push table left when drawer is open on wide screens */
+/* Push content left when drawer is open on wide screens */
 @media (min-width: 1100px) {
+  .drawer-open .compact-header,
   .drawer-open .table-card {
     margin-right: calc(var(--drawer-width) + 14px);
+    transition: margin-right 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   }
 }
 
