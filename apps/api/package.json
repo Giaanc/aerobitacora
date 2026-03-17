@@ -19,11 +19,13 @@
   },
   "dependencies": {
     "@aerobitacora/shared": "workspace:*",
+    "@libsql/client": "^0.17.0",
     "@nestjs/common": "^11.1.16",
     "@nestjs/core": "^11.1.16",
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.1.16",
     "@nestjs/throttler": "^6.5.0",
+    "@prisma/adapter-libsql": "^7.5.0",
     "@prisma/client": "^7.5.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",

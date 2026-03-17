@@ -1,25 +1,34 @@
 import "reflect-metadata";
+import { execSync } from "child_process";
 import { Logger } from "@nestjs/common";
 import { createApp } from "./app.factory";
 
+// Ensure DATABASE_URL always has a default before NestJS modules load
+process.env.DATABASE_URL ??= "file:./aerobitacora.db";
+
 async function bootstrap() {
-  const app = await createApp();
-  const port = process.env.PORT ? Number(process.env.PORT) : 3001;
-  const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
-
-  await app.listen(port);
-
   const logger = new Logger("Bootstrap");
-  logger.log(`Application listening on port ${port}`);
-  if (hasDatabaseUrl) {
-    logger.log("Persistence mode: prisma/sqlite");
-    return;
+
+  // Auto-run migrations on startup
+  try {
+    logger.log("Running database migrations...");
+    execSync("npx prisma migrate deploy", {
+      cwd: __dirname + "/..",
+      env: { ...process.env },
+      stdio: "inherit",
+    });
+    logger.log("Migrations applied successfully.");
+  } catch (err) {
+    logger.error("Migration failed", err);
+    process.exit(1);
   }
 
-  logger.warn(
-    "DATABASE_URL is not set; using in-memory auth/sync stores. Accounts and remote data reset when the API restarts."
-  );
-  logger.warn("Create apps/api/.env from apps/api/.env.example and set DATABASE_URL to a SQLite file path for persistence.");
+  const app = await createApp();
+  const port = process.env.PORT ? Number(process.env.PORT) : 3001;
+
+  await app.listen(port);
+  logger.log(`Application listening on port ${port}`);
+  logger.log(`Persistence mode: prisma/sqlite (${process.env.DATABASE_URL})`);
 }
 
 void bootstrap();

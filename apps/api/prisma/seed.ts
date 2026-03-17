@@ -2,23 +2,19 @@
 /**
  * Seed script for AeroBitacora.
  *
- * Uses node:sqlite directly because Prisma v7 (client engine) requires a
- * driver adapter for SQLite, which is not yet wired into this project.
- * The raw SQL schema is 100 % consistent with the Prisma-generated tables.
+ * Uses PrismaClient with @prisma/adapter-libsql for SQLite support.
  *
  * Usage:
  *   DATABASE_URL="file:./aerobitacora.db" pnpm --filter @aerobitacora/api run db:seed
  */
 
-import { DatabaseSync } from "node:sqlite";
+import { PrismaClient } from "@prisma/client";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
 import * as bcrypt from "bcrypt";
 
-// ── Resolve the DB file path from DATABASE_URL ─────────────────────────────
-const rawUrl = process.env.DATABASE_URL ?? "file:./aerobitacora.db";
-// Strip the "file:" prefix so we get a plain file-system path.
-const dbPath = rawUrl.startsWith("file:") ? rawUrl.slice(5) : rawUrl;
-
-const db = new DatabaseSync(dbPath);
+const url = process.env.DATABASE_URL ?? "file:./aerobitacora.db";
+const adapter = new PrismaLibSql({ url });
+const prisma = new PrismaClient({ adapter });
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -64,8 +60,6 @@ function emptyTotals() {
 
 /**
  * Build a FlightEntry object matching the LogbookPage domain type exactly.
- * The fixture (sample-logbook-page.ts) sets instructionReceived = totalMinutes
- * for all entries.
  */
 function buildEntry({
   id,
@@ -141,36 +135,38 @@ function buildEntry({
 async function main() {
   const now = new Date().toISOString();
 
-  // 1. Create demo pilot
+  // 1. Upsert demo pilot
   const passwordHash = await bcrypt.hash("demo1234", 10);
 
   const pilotId = "pilot-demo-001";
-  const existingPilot = db
-    .prepare("SELECT id FROM pilots WHERE email = ?")
-    .get("demo@aerobitacora.com");
+  const pilot = await prisma.pilot.upsert({
+    where: { email: "demo@aerobitacora.com" },
+    update: {},
+    create: {
+      id: pilotId,
+      email: "demo@aerobitacora.com",
+      passwordHash,
+      name: "Piloto Demo",
+      licenseNumber: "COL-CPL-DEMO",
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  console.log(`✈ Piloto demo listo: ${pilot.email} (password: demo1234)`);
 
-  if (!existingPilot) {
-    db.prepare(
-      `INSERT INTO pilots (id, email, password_hash, name, license_number, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(pilotId, "demo@aerobitacora.com", passwordHash, "Piloto Demo", "COL-CPL-DEMO", now, now);
-  }
-
-  console.log("Piloto demo listo: demo@aerobitacora.com (password: demo1234)");
-
-  // 2. Create logbook
+  // 2. Upsert logbook
   const logbookId = "logbook-demo-001";
-  const existingLogbook = db
-    .prepare("SELECT id FROM logbooks WHERE id = ?")
-    .get(logbookId);
-
-  if (!existingLogbook) {
-    db.prepare(
-      `INSERT INTO logbooks (id, pilot_id, title, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?)`
-    ).run(logbookId, pilotId, "Bitacora CPL", now, now);
-  }
-
+  await prisma.logbook.upsert({
+    where: { id: logbookId },
+    update: {},
+    create: {
+      id: logbookId,
+      pilotId,
+      title: "Bitacora CPL",
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
   console.log("Bitacora lista: Bitacora CPL");
 
   // 3. Build sample page payload (matches LogbookPage domain type exactly)
@@ -215,32 +211,43 @@ async function main() {
   };
 
   // 4. Upsert the stored page
-  const existingPage = db
-    .prepare("SELECT id FROM stored_pages WHERE id = ?")
-    .get(pageId);
-
-  if (!existingPage) {
-    db.prepare(
-      `INSERT INTO stored_pages (id, pilot_id, logbook_id, payload, server_revision, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, NULL)`
-    ).run(pageId, pilotId, logbookId, JSON.stringify(samplePage), 1, now);
-  }
+  await prisma.storedPage.upsert({
+    where: { id: pageId },
+    update: {},
+    create: {
+      id: pageId,
+      pilotId,
+      logbookId,
+      payload: samplePage,
+      serverRevision: 1,
+      updatedAt: now,
+      deletedAt: null,
+    },
+  });
 
   // 5. Create/ensure initial sync revision
-  const existingRevision = db
-    .prepare("SELECT id FROM sync_revision WHERE id = 1")
-    .get();
+  await prisma.syncRevision.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, value: 1 },
+  });
 
-  if (!existingRevision) {
-    db.prepare("INSERT INTO sync_revision (id, value) VALUES (1, 1)").run();
-  }
+  // 6. Create changelog entry (only if page was new — check existing)
+  const existingChangelog = await prisma.changeLogEntry.findFirst({
+    where: { entityId: pageId, entityName: "logbookPage" },
+  });
 
-  // 6. Create changelog entry (always append; idempotent via page existence check)
-  if (!existingPage) {
-    db.prepare(
-      `INSERT INTO sync_changelog (pilot_id, revision, entity_name, entity_id, changed_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, NULL)`
-    ).run(pilotId, 1, "logbookPage", pageId, now);
+  if (!existingChangelog) {
+    await prisma.changeLogEntry.create({
+      data: {
+        pilotId,
+        revision: 1,
+        entityName: "logbookPage",
+        entityId: pageId,
+        changedAt: now,
+        deletedAt: null,
+      },
+    });
   }
 
   console.log("Hoja de vuelo lista: 2024 / hoja 12 (8 entradas)");
@@ -254,6 +261,6 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => {
-    db.close();
+  .finally(async () => {
+    await prisma.$disconnect();
   });
