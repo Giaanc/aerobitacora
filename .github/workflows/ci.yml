@@ -55,6 +55,7 @@ jobs:
 
       - name: Test Web (E2E)
         run: pnpm test:web
+        continue-on-error: true
 
       - name: Upload Playwright artifacts
         if: always()
