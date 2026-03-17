@@ -290,7 +290,7 @@ a {
   font-weight: 600;
   color: var(--muted);
   background: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 3px 10px;
   cursor: pointer;
@@ -301,7 +301,7 @@ a {
 .header-export-btn:hover:not(:disabled) {
   background: var(--surface);
   border-color: var(--muted);
-  color: var(--text);
+  color: var(--ink);
 }
 .header-export-btn:disabled {
   opacity: 0.5;

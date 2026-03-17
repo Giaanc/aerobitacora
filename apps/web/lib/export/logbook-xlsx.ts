@@ -189,7 +189,7 @@ function buildEntriesSheet(
   sheet.getRow(1).height = 34;
   sheet.mergeCells(1, 1, 1, NC);
   const titleCell = sheet.getCell(1, 1);
-  titleCell.value = "✈   AEROBITICORA  —  BITÁCORA DE VUELO";
+  titleCell.value = "✈   AEROBITACORA  —  BITÁCORA DE VUELO";
   titleCell.font = { bold: true, size: 14, name: "Calibri", color: argb(PAL.textLight) };
   titleCell.alignment = { horizontal: "center", vertical: "middle" };
   titleCell.fill = solidFill(PAL.navyDark);
@@ -362,7 +362,7 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, pages: LogbookPage[]): vo
   sheet.getRow(1).height = 30;
   sheet.mergeCells(1, 1, 1, SC);
   const title = sheet.getCell(1, 1);
-  title.value = "✈   AEROBITICORA  —  RESUMEN DE HORAS POR AÑO";
+  title.value = "✈   AEROBITACORA  —  RESUMEN DE HORAS POR AÑO";
   title.font = { bold: true, size: 13, name: "Calibri", color: argb(PAL.textLight) };
   title.alignment = { horizontal: "center", vertical: "middle" };
   title.fill = solidFill(PAL.navyDark);
