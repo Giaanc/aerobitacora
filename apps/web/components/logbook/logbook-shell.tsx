@@ -1,23 +1,42 @@
+"use client";
+
 import type { ReactNode } from "react";
+
+interface LogbookShellProps {
+  header: ReactNode;
+  aside: ReactNode;
+  children: ReactNode;
+  sidebarOpen?: boolean;
+  onCloseSidebar?: () => void;
+}
 
 export function LogbookShell({
   header,
   aside,
   children,
-  sidebarOpen = true
-}: Readonly<{
-  header: ReactNode;
-  aside: ReactNode;
-  children: ReactNode;
-  sidebarOpen?: boolean;
-}>) {
+  sidebarOpen = false,
+  onCloseSidebar,
+}: LogbookShellProps) {
   return (
-    <section className="logbook-shell">
+    <section className={`logbook-shell${sidebarOpen ? " drawer-open" : ""}`}>
       {header}
-      <div className={`layout-grid${sidebarOpen ? "" : " sidebar-hidden"}`}>
-        <div className="main-column">{children}</div>
-        {sidebarOpen && <aside className="sidebar-column">{aside}</aside>}
+      <div className="main-area">
+        {children}
       </div>
+      {sidebarOpen && (
+        <>
+          <div className="drawer-backdrop" onClick={onCloseSidebar} />
+          <aside className="editor-drawer">
+            <div className="drawer-header">
+              <span className="drawer-title">Editor</span>
+              <button className="drawer-close-btn" onClick={onCloseSidebar} aria-label="Cerrar editor">✕</button>
+            </div>
+            <div className="sidebar-stack">
+              {aside}
+            </div>
+          </aside>
+        </>
+      )}
     </section>
   );
 }

@@ -16,7 +16,7 @@ import { useAuth } from "../../lib/auth-context";
 export function LogbookEditor() {
   const editor = useLogbookPageEditor();
   const { user } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   if (editor.status === "loading") {
     return (
@@ -49,9 +49,10 @@ export function LogbookEditor() {
     <main className="page-shell">
       <LogbookShell
         header={<LogbookHeader viewModel={editor.viewModel} onExportExcel={editor.exportToExcel} />}
-        sidebarOpen={sidebarOpen}
+        sidebarOpen={drawerOpen}
+        onCloseSidebar={() => setDrawerOpen(false)}
         aside={
-          <div className="sidebar-stack">
+          <>
             <LogbookConflictPanel
               conflict={editor.activePageConflict}
               isResolving={editor.isResolvingConflict}
@@ -114,7 +115,7 @@ export function LogbookEditor() {
               pages={editor.pages}
               syncOverview={editor.syncOverview}
             />
-          </div>
+          </>
         }
       >
         <div className="main-stack">
@@ -122,11 +123,14 @@ export function LogbookEditor() {
             disabled={editor.activePageConflict !== null}
             lastSavedAt={editor.lastSavedAt}
             onAddEntry={editor.addEntry}
-            onSelectEntry={editor.selectEntry}
-            onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+            onSelectEntry={(id) => {
+              editor.selectEntry(id);
+              setDrawerOpen(true);
+            }}
+            onToggleSidebar={() => setDrawerOpen((prev) => !prev)}
             saveState={editor.saveState}
             selectedEntryId={editor.selectedEntry?.id ?? null}
-            sidebarOpen={sidebarOpen}
+            sidebarOpen={drawerOpen}
             syncOverview={editor.syncOverview}
             viewModel={editor.viewModel}
           />

@@ -1,3 +1,10 @@
+/* ═══════════════════════════════════════════════════════════════════
+   AeroBitacora — globals.css
+   Design: "Pilot's Desk"
+   The table IS the logbook page. The editor is a fixed drawer.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── Design tokens ──────────────────────────────────────────────── */
 :root {
   --background: #ebe4d6;
   --background-glow: rgba(246, 241, 229, 0.92);
@@ -17,8 +24,10 @@
   --radius-lg: 22px;
   --radius-md: 14px;
   --radius-sm: 10px;
+  --drawer-width: 420px;
 }
 
+/* ─── Reset & base ───────────────────────────────────────────────── */
 * {
   box-sizing: border-box;
 }
@@ -55,6 +64,7 @@ a {
   color: inherit;
 }
 
+/* ─── Page shell ─────────────────────────────────────────────────── */
 .page-shell {
   position: relative;
   width: 100%;
@@ -72,6 +82,7 @@ a {
   pointer-events: none;
 }
 
+/* ─── Logbook shell — full-width, no sidebar column ─────────────── */
 .logbook-shell {
   position: relative;
   max-width: 1680px;
@@ -80,6 +91,7 @@ a {
   gap: 14px;
 }
 
+/* ─── Surface cards ──────────────────────────────────────────────── */
 .hero-card,
 .panel-card,
 .table-card {
@@ -95,6 +107,12 @@ a {
   overflow: hidden;
 }
 
+.state-card {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+/* ─── Hero section ───────────────────────────────────────────────── */
 .hero-grid {
   display: grid;
   gap: 12px;
@@ -224,23 +242,26 @@ a {
   box-shadow: 0 10px 20px rgba(23, 49, 62, 0.1);
 }
 
-/* ─── Compact operational header ──────────────────────────────────── */
+/* ─── Compact operational header — instrument cluster ───────────── */
 .compact-header {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 16px;
   background: linear-gradient(180deg, var(--background-glow), var(--surface));
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow);
   backdrop-filter: blur(18px);
-  padding: 12px 18px;
-  display: grid;
-  gap: 10px;
+  overflow: hidden;
 }
 
 .compact-header-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
+  width: 100%;
   min-width: 0;
 }
 
@@ -278,87 +299,31 @@ a {
   font-size: 0.78rem;
   color: var(--muted);
 }
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.header-export-btn {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--muted);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 3px 10px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.header-export-btn:hover:not(:disabled) {
-  background: var(--surface);
-  border-color: var(--muted);
-  color: var(--ink);
-}
-.header-export-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.header-pilot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.header-pilot-name {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.header-logout-btn {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--accent);
-  background: none;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  padding: 3px 10px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.header-logout-btn:hover {
-  background: var(--accent);
-  color: #fff;
-}
 
+/* Metrics row — center of header */
 .compact-stats {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .compact-stat {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  padding: 5px 11px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.52);
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.48);
   border: 1px solid rgba(23, 49, 62, 0.08);
+  white-space: nowrap;
 }
 
 .compact-stat-label {
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -367,32 +332,109 @@ a {
 
 .compact-stat-value {
   font-family: var(--font-mono), monospace;
-  font-size: 1rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--ink);
 }
 
+/* Legacy second-row metrics — folded into header, kept for compat */
 .compact-metrics {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
-/* Metric chips inside the compact header are slimmer than standalone chips */
 .compact-metrics .metric-chip {
-  padding: 5px 10px;
+  padding: 4px 9px;
 }
 
 .compact-metrics .metric-value {
-  font-size: 0.9rem;
+  font-size: 0.82rem;
 }
 
 .compact-metrics .metric-note {
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   margin-top: 1px;
 }
-/* ─────────────────────────────────────────────────────────────────── */
 
+/* Actions — right side of header */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Cockpit-style export button */
+.header-export-btn {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 3px rgba(23, 49, 62, 0.08);
+}
+
+.header-export-btn:hover:not(:disabled) {
+  background: var(--surface-strong);
+  border-color: var(--muted);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 6px rgba(23, 49, 62, 0.12);
+}
+
+.header-export-btn:active:not(:disabled) {
+  box-shadow: inset 0 2px 4px rgba(23, 49, 62, 0.12);
+  transform: translateY(1px);
+}
+
+.header-export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.header-pilot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.header-pilot-name {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.header-logout-btn {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 1px solid rgba(15, 107, 115, 0.4);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.header-logout-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ─── Standalone metric chips (hero / state pages) ───────────────── */
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -429,29 +471,29 @@ a {
   font-size: 0.7rem;
 }
 
-.state-card {
-  max-width: 920px;
-  margin: 0 auto;
-}
+/* ─── Layout — full-width main, drawer overlays ──────────────────── */
 
+/*
+ * .layout-grid / .sidebar-hidden / .main-column / .sidebar-column
+ * are kept for backwards compatibility but no longer create a two-column
+ * grid. The editor now lives in .editor-drawer (fixed overlay).
+ */
 .layout-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 14px;
-  align-items: start;
+  display: block; /* flat, full-width — drawer handles the editor */
 }
 
 .layout-grid.sidebar-hidden {
-  grid-template-columns: 1fr;
+  /* no-op — kept for compat */
 }
 
-.layout-grid > *,
 .main-column,
 .sidebar-column {
   min-width: 0;
-  align-self: start;   /* required for sticky inside CSS grid */
-  position: sticky;
-  top: 12px;
+}
+
+.sidebar-column {
+  /* hidden — content lives in the drawer */
+  display: none;
 }
 
 .main-stack {
@@ -460,30 +502,117 @@ a {
   min-width: 0;
 }
 
+/* sidebar-stack is now the scroll container inside the drawer */
 .sidebar-stack {
   display: grid;
   gap: 12px;
   align-content: start;
   min-width: 0;
-  /* sidebar-stack is the scroll container; sticky lives on sidebar-column */
   overflow-y: auto;
-  max-height: calc(100vh - 30px);
+  max-height: calc(100vh - 60px); /* drawer full-height minus drawer header */
   scrollbar-width: thin;
   scrollbar-color: rgba(23, 49, 62, 0.15) transparent;
+  padding-bottom: 32px;
 }
 
+/* ─── Editor drawer — slides in from right ───────────────────────── */
+.editor-drawer {
+  position: fixed;
+  right: 0;
+  top: 0;
+  height: 100vh;
+  width: var(--drawer-width);
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, var(--background-glow), var(--surface-strong));
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -8px 0 40px rgba(23, 49, 62, 0.12);
+  backdrop-filter: blur(20px);
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+.drawer-open .editor-drawer {
+  transform: translateX(0);
+}
+
+/* Scrim/backdrop behind the drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 390;
+  background: rgba(23, 49, 62, 0.18);
+  backdrop-filter: blur(1px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.drawer-open .drawer-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Drawer header — title + close button */
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  background: rgba(248, 242, 231, 0.72);
+}
+
+.drawer-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.drawer-close-btn:hover {
+  background: rgba(173, 74, 74, 0.1);
+  border-color: rgba(141, 48, 48, 0.25);
+  color: #8d3030;
+}
+
+/* ─── Table card — the hero, full width ──────────────────────────── */
 .table-card {
   padding: 14px;
   min-width: 0;
   overflow: hidden;
+  /* Shift right when drawer is open to avoid overlap */
+  transition: margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Optional: push table left when drawer is open on wide screens */
+@media (min-width: 1100px) {
+  .drawer-open .table-card {
+    margin-right: calc(var(--drawer-width) + 14px);
+  }
+}
+
+/* ─── Table toolbar — single clean line ──────────────────────────── */
 .table-toolbar {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .section-title {
@@ -501,12 +630,12 @@ a {
 }
 
 .section-badge {
-  padding: 8px 10px;
+  padding: 5px 10px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-strong);
   border: 1px solid rgba(15, 107, 115, 0.14);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 600;
 }
 
@@ -524,17 +653,46 @@ a {
   font-size: 0.74rem;
 }
 
+/* Sidebar toggle button (opens the drawer) */
+.sidebar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.7rem;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: rgba(15, 107, 115, 0.22);
+}
+
+/* ─── Table scroll container — more space now that sidebar is gone ── */
 .table-scroll {
   overflow: auto;
   width: 100%;
   max-width: 100%;
-  max-height: calc(100vh - 270px);
+  max-height: calc(100vh - 140px);
   border-radius: 18px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(23, 49, 62, 0.18) transparent;
 }
 
+/* ─── The logbook table — paper ledger aesthetic ─────────────────── */
 .logbook-table {
   width: 100%;
   border-collapse: collapse;
@@ -553,7 +711,7 @@ a {
   z-index: 2;
 }
 
-/* Second header row must sit below the first (first row height ≈ 30px) */
+/* Second header row sits below first (first row height ≈ 30px) */
 .logbook-table thead tr:nth-child(2) th {
   top: 30px;
 }
@@ -585,30 +743,6 @@ a {
   background: rgba(15, 107, 115, 0.08);
 }
 
-.sidebar-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.52);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.7rem;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-}
-
-.sidebar-toggle-btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  border-color: rgba(15, 107, 115, 0.22);
-}
-
 .logbook-table tfoot td {
   background: #e8ddc9;
   font-size: 0.72rem;
@@ -620,23 +754,17 @@ a {
   z-index: 1;
 }
 
-/* Stack tfoot rows from the bottom upward — each row offset by the height of the rows below it (~32px each) */
-.logbook-table tfoot tr:nth-child(1) td { bottom: 64px; } /* TOTAL HOJA — above the other two */
-.logbook-table tfoot tr:nth-child(2) td { bottom: 32px; } /* TOTAL ANTERIOR */
-.logbook-table tfoot tr:nth-child(3) td { bottom: 0;    } /* TOTAL A LA FECHA — sticks at very bottom */
+/* Stack tfoot rows from bottom upward (~32px per row) */
+.logbook-table tfoot tr:nth-child(1) td { bottom: 64px; }
+.logbook-table tfoot tr:nth-child(2) td { bottom: 32px; }
+.logbook-table tfoot tr:nth-child(3) td { bottom: 0; }
 
 .logbook-table tfoot tr:not(:first-child) td {
   background: #ddd0bb;
   border-top: 1px solid rgba(19, 79, 88, 0.1);
 }
 
-.tfoot-label {
-  font-family: var(--font-mono), monospace;
-  white-space: nowrap;
-  color: var(--accent-strong);
-  text-align: left !important;
-}
-
+/* ─── Row states ─────────────────────────────────────────────────── */
 .row-clickable,
 .row-selected {
   cursor: pointer;
@@ -648,8 +776,21 @@ a {
   background: rgba(15, 107, 115, 0.12);
 }
 
+/* Selected row: stronger accent + left border */
 .row-selected td {
-  background: rgba(15, 107, 115, 0.16) !important;
+  background: rgba(15, 107, 115, 0.14) !important;
+}
+
+.row-selected td:first-child {
+  border-left: 3px solid var(--accent);
+}
+
+/* ─── Table cell helpers ─────────────────────────────────────────── */
+.tfoot-label {
+  font-family: var(--font-mono), monospace;
+  white-space: nowrap;
+  color: var(--accent-strong);
+  text-align: left !important;
 }
 
 .group-header {
@@ -701,69 +842,27 @@ a {
   color: var(--muted);
 }
 
-.route-cell strong,
-.aircraft-cell strong {
-  display: block;
-  margin-bottom: 4px;
+/* Tablet column hiding helpers */
+.col-category-detail,
+.col-condition-detail,
+.col-role-detail {
+  /* visible on desktop, hidden at tablet breakpoint */
 }
 
-.route-cell span,
-.aircraft-cell span {
-  color: var(--muted);
-  font-size: 0.84rem;
-}
-
+/* ─── Panel card (inside drawer) — flat, minimal shadows ─────────── */
 .panel-card {
   padding: 14px;
   display: grid;
   gap: 12px;
-  border-radius: 18px;
-  box-shadow: 0 14px 32px rgba(54, 49, 35, 0.08);
-}
-
-.totals-card {
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(23, 49, 62, 0.08);
-}
-
-.totals-card h3 {
-  margin: 0 0 8px;
-  font-size: 0.92rem;
-}
-
-.totals-list {
-  display: grid;
-  gap: 7px;
-}
-
-.totals-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.totals-row strong {
-  color: var(--ink);
-}
-
-.status-note {
-  padding: 10px 12px;
   border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  border: 1px solid rgba(15, 107, 115, 0.14);
-  color: var(--accent-strong);
-  font-size: 0.8rem;
-  line-height: 1.45;
+  background: rgba(255, 255, 255, 0.36);
+  border: 1px solid var(--line);
+  box-shadow: none;
 }
 
+/* ─── Editor card & form ─────────────────────────────────────────── */
 .editor-card {
-  /* No sticky: the editor card is taller than the sidebar viewport.
-     The sidebar scrolls independently — the user scrolls within it to see
-     Metadata, Totals and SheetManager below the editor. */
+  /* Lives inside .sidebar-stack inside .editor-drawer */
 }
 
 .editor-header {
@@ -784,7 +883,7 @@ a {
 .editor-title {
   margin: 0;
   font-family: var(--font-display), serif;
-  font-size: 1.18rem;
+  font-size: 1.08rem;
 }
 
 .editor-status-stack {
@@ -792,14 +891,15 @@ a {
   gap: 6px;
 }
 
+/* Save status chips */
 .save-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: fit-content;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   border: 1px solid rgba(23, 49, 62, 0.1);
   background: rgba(255, 255, 255, 0.6);
@@ -842,24 +942,24 @@ a {
 .editor-hint {
   margin: 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
 .editor-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  gap: 8px;
 }
 
 .editor-field {
   display: grid;
-  gap: 6px;
+  gap: 5px;
 }
 
 .editor-field span {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -868,31 +968,34 @@ a {
   grid-column: 1 / -1;
 }
 
+/* Tighter inputs for density inside drawer */
 .editor-input {
   width: 100%;
   min-width: 0;
-  padding: 9px 10px;
-  border-radius: 12px;
+  padding: 7px 9px;
+  border-radius: 10px;
   border: 1px solid rgba(23, 49, 62, 0.16);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.68);
   color: var(--ink);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
+  transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
 }
 
 .editor-input:focus {
   outline: 2px solid rgba(15, 107, 115, 0.18);
   border-color: rgba(15, 107, 115, 0.5);
+  background: rgba(255, 255, 255, 0.88);
 }
 
 .editor-textarea {
   resize: vertical;
-  min-height: 88px;
+  min-height: 80px;
 }
 
 .editor-callout {
   padding: 9px 10px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(149, 114, 59, 0.08);
   color: var(--accent-strong);
   font-size: 0.78rem;
@@ -909,7 +1012,7 @@ a {
 .editor-field-error {
   display: block;
   color: #8d3030;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   line-height: 1.3;
   margin-top: 3px;
 }
@@ -931,12 +1034,12 @@ a {
   appearance: none;
   border: none;
   border-radius: 999px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 120ms ease, opacity 120ms ease;
+  transition: transform 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
 }
 
 .primary-action:hover,
@@ -945,9 +1048,16 @@ a {
   transform: translateY(-1px);
 }
 
+.primary-action:active,
+.danger-action:active,
+.ghost-action:active {
+  transform: translateY(0);
+}
+
 .primary-action {
   background: var(--accent-strong);
   color: white;
+  box-shadow: 0 2px 8px rgba(19, 79, 88, 0.28);
 }
 
 .danger-action {
@@ -972,6 +1082,7 @@ a {
   line-height: 1.55;
 }
 
+/* ─── Sheet list ─────────────────────────────────────────────────── */
 .sheet-list {
   display: grid;
   gap: 8px;
@@ -984,8 +1095,14 @@ a {
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid rgba(23, 49, 62, 0.1);
-  background: rgba(255, 255, 255, 0.58);
+  background: rgba(255, 255, 255, 0.52);
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sheet-item:hover {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(23, 49, 62, 0.18);
 }
 
 .sheet-item-active {
@@ -996,20 +1113,22 @@ a {
 .sheet-item-title {
   font-weight: 700;
   color: var(--ink);
+  font-size: 0.88rem;
 }
 
 .sheet-item-meta {
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
 }
 
 .sheet-item-sync {
   color: var(--accent-strong);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
+/* ─── Sheet manager + metadata cards ────────────────────────────── */
 .sheet-manager-card,
 .metadata-card {
   gap: 12px;
@@ -1033,6 +1152,7 @@ a {
   justify-content: flex-start;
 }
 
+/* ─── Totals panel ───────────────────────────────────────────────── */
 .totals-panel {
   gap: 12px;
   min-width: 0;
@@ -1043,7 +1163,7 @@ a {
   gap: 4px;
 }
 
-/* ── Pivot matrix: filas = métricas, columnas = Hoja | Anterior | Acumulado ── */
+/* Pivot matrix: rows = metrics, columns = Hoja | Anterior | Acumulado */
 .totals-matrix {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
@@ -1088,10 +1208,11 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* Columna "Acumulado" (4ta): destacada */
+/* Acumulado (4th) column: highlighted */
 .totals-matrix > :nth-child(4n) {
   background: rgba(15, 107, 115, 0.06);
 }
+
 .totals-matrix > .totals-mcell:nth-child(4n) {
   font-weight: 600;
   color: var(--accent-strong);
@@ -1103,6 +1224,47 @@ a {
   gap: 8px;
 }
 
+.status-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid rgba(15, 107, 115, 0.14);
+  color: var(--accent-strong);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* Legacy totals card (kept for compat) */
+.totals-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid rgba(23, 49, 62, 0.08);
+}
+
+.totals-card h3 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+
+.totals-list {
+  display: grid;
+  gap: 7px;
+}
+
+.totals-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.totals-row strong {
+  color: var(--ink);
+}
+
+/* ─── Conflict card ──────────────────────────────────────────────── */
 .conflict-card {
   gap: 12px;
   border-color: rgba(149, 114, 59, 0.28);
@@ -1169,6 +1331,11 @@ a {
   color: #76571d;
 }
 
+/* ─── Mobile flight cards ────────────────────────────────────────── */
+/* Hidden on desktop — shown on mobile instead of the table */
+.flight-cards {
+  display: none;
+}
 
 /* ─── Auth pages (login / register) ─────────────────────────────── */
 .auth-shell {
@@ -1359,8 +1526,12 @@ a {
 .auth-link:hover {
   text-decoration: underline;
 }
-/* ─────────────────────────────────────────────────────────────────── */
 
+/* ═══════════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── Large desktop (≥1100px) ────────────────────────────────────── */
 @media (min-width: 1100px) {
   .hero-grid {
     grid-template-columns: minmax(0, 1fr) 360px;
@@ -1368,40 +1539,71 @@ a {
   }
 }
 
+/* ─── Tablet (768px – 1099px) — smart table, bottom-sheet drawer ── */
 @media (max-width: 1099px) {
-  .layout-grid {
+  /* Push table to full width — sidebar already hidden */
+  .drawer-open .table-card {
+    margin-right: 0; /* no push on tablet — drawer overlays */
+  }
+
+  /* Hide detail column groups, show only essentials */
+  .col-category-detail,
+  .col-condition-detail,
+  .col-role-detail {
+    display: none;
+  }
+
+  /* Allow table to fit naturally without the heavy min-width */
+  .logbook-table {
+    min-width: 900px;
+  }
+
+  /* Drawer becomes a bottom sheet */
+  .editor-drawer {
+    width: 100%;
+    height: 60vh;
+    bottom: 0;
+    top: auto;
+    right: 0;
+    left: 0;
+    border-left: none;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 40px rgba(23, 49, 62, 0.14);
+    transform: translateY(100%);
+  }
+
+  .drawer-open .editor-drawer {
+    transform: translateY(0);
+  }
+
+  /* Sidebar-stack inside bottom sheet scrolls vertically */
+  .sidebar-stack {
+    max-height: calc(60vh - 52px);
+  }
+
+  .metadata-editor-grid,
+  .totals-note-stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-meta-grid,
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-grid {
     grid-template-columns: 1fr;
   }
 
-   .sidebar-column {
-     position: static;
-   }
-
-   .sidebar-stack {
-     overflow-y: visible;
-     max-height: none;
-   }
-
-   .metadata-editor-grid,
-   .totals-note-stack {
-     grid-template-columns: repeat(2, minmax(0, 1fr));
-   }
-
-   .hero-meta-grid,
-   .metrics-grid {
-     grid-template-columns: repeat(2, minmax(0, 1fr));
-   }
-
-   .hero-grid {
-    grid-template-columns: 1fr;
-   }
-
-   .hero-reference img {
+  .hero-reference img {
     max-height: 420px;
-   }
+  }
 }
 
-@media (max-width: 719px) {
+/* ─── Mobile (≤767px) — card view, stacked header ────────────────── */
+@media (max-width: 767px) {
+  /* Page chrome */
   .page-shell {
     padding: 18px 12px 36px;
   }
@@ -1415,22 +1617,152 @@ a {
   .panel-card,
   .table-card {
     border-radius: 24px;
-  }
-
-  .hero-card,
-  .table-card,
-  .panel-card {
     padding: 16px;
   }
 
-  .hero-meta-grid,
-  .metrics-grid {
+  /* Header: stacks vertically on mobile */
+  .compact-header {
+    height: auto;
+    flex-direction: column;
+    padding: 12px 16px;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .compact-header-top {
+    flex-wrap: wrap;
+  }
+
+  .compact-stats {
+    order: 2;
+    width: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  /* Hide the table, show flight cards instead */
+  .table-scroll {
+    display: none;
+  }
+
+  .flight-cards {
+    display: grid;
+    gap: 12px;
+    padding: 4px 2px;
+  }
+
+  .flight-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid var(--line);
+    display: grid;
+    gap: 8px;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+    box-shadow: 0 2px 8px rgba(23, 49, 62, 0.06);
+  }
+
+  .flight-card:hover,
+  .flight-card:focus {
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 4px 14px rgba(23, 49, 62, 0.1);
+    outline: none;
+  }
+
+  .flight-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .flight-card-date {
+    font-family: var(--font-mono), monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .flight-card-aircraft {
+    font-weight: 700;
+    font-size: 0.96rem;
+    color: var(--ink);
+  }
+
+  .flight-card-route {
+    color: var(--muted);
+    font-size: 0.84rem;
+  }
+
+  .flight-card-stats {
+    display: flex;
+    gap: 12px;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.82rem;
+  }
+
+  .flight-card-stat-label {
+    color: var(--muted);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* Expandable detail section */
+  .flight-card-detail {
+    display: none;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .flight-card.expanded .flight-card-detail {
+    display: grid;
+  }
+
+  /* Drawer is a bottom sheet on mobile too */
+  .editor-drawer {
+    width: 100%;
+    height: 75vh;
+    bottom: 0;
+    top: auto;
+    right: 0;
+    left: 0;
+    border-left: none;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 40px rgba(23, 49, 62, 0.18);
+    transform: translateY(100%);
+  }
+
+  .drawer-open .editor-drawer {
+    transform: translateY(0);
+  }
+
+  .sidebar-stack {
+    max-height: calc(75vh - 52px);
+  }
+
+  /* Editor fields: single column on mobile */
+  .editor-grid {
     grid-template-columns: 1fr;
   }
 
+  .metadata-editor-grid,
+  .totals-note-stack {
+    grid-template-columns: 1fr;
+  }
+
+  /* Toolbar: stack vertically */
   .table-toolbar {
     flex-direction: column;
     align-items: flex-start;
+    gap: 8px;
   }
 
   .toolbar-actions,
@@ -1438,12 +1770,8 @@ a {
     justify-content: flex-start;
   }
 
-  .editor-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .metadata-editor-grid,
-  .totals-note-stack {
+  .hero-meta-grid,
+  .metrics-grid {
     grid-template-columns: 1fr;
   }
 }
