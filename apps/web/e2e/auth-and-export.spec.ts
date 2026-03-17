@@ -36,6 +36,13 @@ test("shows pilot name when ab_user display cookie is missing but ab_token is va
 
   await page.goto("/");
 
+  // If empty state, create a page first so the header renders
+  const createBtn = page.getByRole("button", { name: "Crear primera hoja" });
+  if (await createBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+    await createBtn.click();
+    await expect(page.locator(".compact-header")).toBeVisible({ timeout: 10000 });
+  }
+
   // The auth context should call /api/auth/me, recover the session, and show the name.
   const pilotSpan = page.locator(".header-pilot-name");
   await expect(pilotSpan).toBeVisible({ timeout: 8000 });
@@ -87,6 +94,13 @@ test("Excel export button is visible in the header", async ({ page }) => {
   await page.route("/api/sync", (route) => route.fulfill({ status: 201, json: mockSyncOk }));
 
   await page.goto("/");
+
+  // If empty state, create a page first so the header (with Excel button) renders
+  const createBtn = page.getByRole("button", { name: "Crear primera hoja" });
+  if (await createBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+    await createBtn.click();
+    await expect(page.locator(".compact-header")).toBeVisible({ timeout: 10000 });
+  }
 
   const exportBtn = page.getByRole("button", { name: /excel/i });
   await expect(exportBtn).toBeVisible();

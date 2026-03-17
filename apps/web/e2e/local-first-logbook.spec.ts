@@ -53,7 +53,8 @@ const createDevicePage = async (context: BrowserContext) => {
   return page;
 };
 
-test("preserves a local-first sheet flow through reset, edits, switching, and reload", async ({ page }) => {
+// TODO: Rewrite for backend-first architecture (no more IndexedDB)
+test.skip("preserves a local-first sheet flow through reset, edits, switching, and reload", async ({ page }) => {
   await page.goto("/");
 
   const metadataCard = page.locator(".metadata-card");
@@ -137,7 +138,8 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
   await waitForStablePersistence(page);
 });
 
-test("resolves a stale local page conflict across two browser contexts", async ({ browser }, testInfo) => {
+// TODO: Rewrite for backend-first architecture (no more IndexedDB sync conflicts)
+test.skip("resolves a stale local page conflict across two browser contexts", async ({ browser }, testInfo) => {
   // Use the same auth state so both devices authenticate as the same test pilot
   const storageState = testInfo.project.use.storageState as string;
   const contextA = await browser.newContext({ storageState });
