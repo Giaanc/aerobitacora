@@ -615,11 +615,11 @@ export const useLogbookPageEditor = (pilotId: string | null) => {
         lineNumber: 1,
         defaults: {
           date: getTodayIsoDate(),
-          aircraftModel: "",
-          aircraftRegistration: "",
-          from: "",
-          to: "",
-          remarks: ""
+          aircraftModel: "C172",
+          aircraftRegistration: "XXXX",
+          from: "XXXX",
+          to: "XXXX",
+          remarks: "Nueva entrada"
         }
       });
       const nextPage = insertEntry(firstPage, draft, { now });
