@@ -18,7 +18,7 @@ model StoredPage {
   pilotId        String  @map("pilot_id")
   logbookId      String? @map("logbook_id")
   payload        Json
-  serverRevision String  @map("server_revision")
+  serverRevision Int     @map("server_revision")
   updatedAt      String  @map("updated_at")
   deletedAt      String? @map("deleted_at")
 
@@ -47,7 +47,7 @@ model Logbook {
 model ChangeLogEntry {
   id         Int     @id @default(autoincrement())
   pilotId    String  @map("pilot_id")
-  revision   String
+  revision   Int
   entityName String  @map("entity_name")
   entityId   String  @map("entity_id")
   changedAt  String  @map("changed_at")

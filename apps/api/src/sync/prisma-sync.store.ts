@@ -30,7 +30,7 @@ export class PrismaSyncStore implements ISyncStore {
     page: LogbookPage,
     occurredAt: UtcTimestampString,
     pilotId: string
-  ): Promise<string> {
+  ): Promise<number> {
     const revision = await this.nextRevision();
 
     await this.prisma.$transaction([
@@ -72,7 +72,7 @@ export class PrismaSyncStore implements ISyncStore {
     pageId: string,
     deletedAt: UtcTimestampString,
     pilotId: string
-  ): Promise<string> {
+  ): Promise<number> {
     const revision = await this.nextRevision();
 
     const existing = await this.prisma.storedPage.findFirst({
@@ -122,7 +122,7 @@ export class PrismaSyncStore implements ISyncStore {
     logbook: Logbook,
     occurredAt: UtcTimestampString,
     pilotId: string
-  ): Promise<string> {
+  ): Promise<number> {
     const revision = await this.nextRevision();
 
     await this.prisma.$transaction([
@@ -139,7 +139,7 @@ export class PrismaSyncStore implements ISyncStore {
     return revision;
   }
 
-  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<string> {
+  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<number> {
     const revision = await this.nextRevision();
     const now = new Date().toISOString();
 
@@ -158,9 +158,9 @@ export class PrismaSyncStore implements ISyncStore {
     return rows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
   }
 
-  public async getServerRevision(): Promise<string> {
+  public async getServerRevision(): Promise<number> {
     const row = await this.prisma.syncRevision.findUnique({ where: { id: 1 } });
-    return String(row?.value ?? 0);
+    return row?.value ?? 0;
   }
 
   public async getChangesSinceCursor(
@@ -172,21 +172,15 @@ export class PrismaSyncStore implements ISyncStore {
     const relevantChanges = await this.prisma.changeLogEntry.findMany({
       where: {
         pilotId,
-        // NOTE: TEXT comparison is lexicographic ("9" > "10"). The JS filter below compensates.
-        // TODO: Phase 3 migration will change revision column to INTEGER for native comparison.
         ...(cursorValue !== null && Number.isFinite(cursorValue)
-          ? { revision: { gt: String(cursorValue) } }
+          ? { revision: { gt: cursorValue } }
           : {})
       },
       orderBy: { id: "asc" }
     });
 
-    const filtered = cursorValue !== null && Number.isFinite(cursorValue)
-      ? relevantChanges.filter((r) => Number(r.revision) > cursorValue)
-      : relevantChanges;
-
-    const pageChanges = filtered.filter((r) => r.entityName === "logbookPage");
-    const logbookChanges = filtered.filter((r) => r.entityName === "logbook");
+    const pageChanges = relevantChanges.filter((r) => r.entityName === "logbookPage");
+    const logbookChanges = relevantChanges.filter((r) => r.entityName === "logbook");
 
     const upsertedPageIds = new Set(
       pageChanges.filter((r) => r.deletedAt === null).map((r) => r.entityId)
@@ -195,7 +189,7 @@ export class PrismaSyncStore implements ISyncStore {
       logbookChanges.filter((r) => r.deletedAt === null).map((r) => r.entityId)
     );
     const deletedEntityIds = Array.from(
-      new Set(filtered.filter((r) => r.deletedAt !== null).map((r) => r.entityId))
+      new Set(relevantChanges.filter((r) => r.deletedAt !== null).map((r) => r.entityId))
     );
 
     const pageRows = upsertedPageIds.size > 0
@@ -209,7 +203,7 @@ export class PrismaSyncStore implements ISyncStore {
       : [];
 
     const uniquePages = pageRows.map((r) => r.payload as unknown as LogbookPage);
-    const pageServerRevisions = Object.fromEntries(pageRows.map((r) => [r.id, r.serverRevision]));
+    const pageServerRevisions = Object.fromEntries(pageRows.map((r) => [r.id, String(r.serverRevision)]));
     const entries = uniquePages.flatMap((page) => page.entries);
     const logbooks: Logbook[] = logbookRows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
 
@@ -232,19 +226,15 @@ export class PrismaSyncStore implements ISyncStore {
 
     if (!existing) return false;
 
-    return mutation.baseServerRevision === existing.serverRevision;
+    return mutation.baseServerRevision === String(existing.serverRevision);
   }
 
-  private async nextRevision(): Promise<string> {
+  private async nextRevision(): Promise<number> {
     const row = await this.prisma.syncRevision.upsert({
       where: { id: 1 },
       create: { id: 1, value: 1 },
       update: { value: { increment: 1 } }
     });
-    return String(row.value);
-  }
-
-  private async currentRevisionString(): Promise<string> {
-    return this.getServerRevision();
+    return row.value;
   }
 }

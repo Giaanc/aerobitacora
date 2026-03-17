@@ -75,11 +75,13 @@ export class SyncService {
 
     const serverRevision = await this.store.getServerRevision();
 
+    const serverRevisionStr = String(serverRevision);
+
     return syncResponseSchema.parse({
       acceptedMutationIds,
       rejectedMutations,
-      pullCursor: serverRevision,
-      serverRevision,
+      pullCursor: serverRevisionStr,
+      serverRevision: serverRevisionStr,
       changes: await this.store.getChangesSinceCursor(request.pullCursor, pilotId)
     }) as SyncResponse;
   }

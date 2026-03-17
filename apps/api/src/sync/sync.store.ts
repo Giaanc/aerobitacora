@@ -8,7 +8,7 @@ import {
 import type { ISyncStore, StoredLogbookRecord, StoredPageRecord } from "./sync-store.interface";
 
 interface ChangeLogRecord {
-  revision: string;
+  revision: number;
   entityName: "logbookPage" | "logbook";
   entityId: string;
   changedAt: UtcTimestampString;
@@ -42,7 +42,7 @@ export class InMemorySyncStore implements ISyncStore {
     page: LogbookPage,
     occurredAt: UtcTimestampString,
     pilotId: string
-  ): Promise<string> {
+  ): Promise<number> {
     const revision = this.nextRevision();
     const state = this.getOrCreatePilotState(pilotId);
 
@@ -68,7 +68,7 @@ export class InMemorySyncStore implements ISyncStore {
     pageId: string,
     deletedAt: UtcTimestampString,
     pilotId: string
-  ): Promise<string> {
+  ): Promise<number> {
     const revision = this.nextRevision();
     const state = this.getOrCreatePilotState(pilotId);
     const existing = state.pages.get(pageId);
@@ -101,7 +101,7 @@ export class InMemorySyncStore implements ISyncStore {
     logbook: Logbook,
     occurredAt: UtcTimestampString,
     pilotId: string
-  ): Promise<string> {
+  ): Promise<number> {
     const revision = this.nextRevision();
     const state = this.getOrCreatePilotState(pilotId);
     state.logbooks.set(logbook.id, { data: logbook, updatedAt: occurredAt });
@@ -115,7 +115,7 @@ export class InMemorySyncStore implements ISyncStore {
     return revision;
   }
 
-  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<string> {
+  public async applyLogbookDelete(logbookId: string, pilotId: string): Promise<number> {
     const revision = this.nextRevision();
     const state = this.getOrCreatePilotState(pilotId);
     state.logbooks.delete(logbookId);
@@ -135,8 +135,8 @@ export class InMemorySyncStore implements ISyncStore {
     return Array.from(state.logbooks.values()).map((r) => r.data);
   }
 
-  public async getServerRevision(): Promise<string> {
-    return String(this.currentRevision);
+  public async getServerRevision(): Promise<number> {
+    return this.currentRevision;
   }
 
   public async getChangesSinceCursor(
@@ -146,7 +146,7 @@ export class InMemorySyncStore implements ISyncStore {
     const state = this.getOrCreatePilotState(pilotId);
     const currentCursor = pullCursor === null ? null : Number(pullCursor);
     const relevantChanges = currentCursor !== null && Number.isFinite(currentCursor)
-      ? state.changeLog.filter((record) => Number(record.revision) > currentCursor)
+      ? state.changeLog.filter((record) => record.revision > currentCursor)
       : state.changeLog;
 
     const pageChanges = relevantChanges.filter((r) => r.entityName === "logbookPage");
@@ -164,7 +164,7 @@ export class InMemorySyncStore implements ISyncStore {
     );
     const uniquePages = uniquePageRecords.map((record) => record.data);
     const pageServerRevisions = Object.fromEntries(
-      uniquePageRecords.map((record) => [record.data.id, record.serverRevision])
+      uniquePageRecords.map((record) => [record.data.id, String(record.serverRevision)])
     );
     const entries = uniquePages.flatMap((page) => page.entries);
     const deletedEntityIds = Array.from(
@@ -204,11 +204,11 @@ export class InMemorySyncStore implements ISyncStore {
       return false;
     }
 
-    return mutation.baseServerRevision === existing.serverRevision;
+    return mutation.baseServerRevision === String(existing.serverRevision);
   }
 
-  private nextRevision() {
+  private nextRevision(): number {
     this.currentRevision += 1;
-    return String(this.currentRevision);
+    return this.currentRevision;
   }
 }

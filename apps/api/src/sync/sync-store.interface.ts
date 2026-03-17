@@ -2,7 +2,7 @@ import type { Logbook, LogbookPage, SyncMutation, SyncResponse, UtcTimestampStri
 
 export interface StoredPageRecord {
   data: LogbookPage;
-  serverRevision: string;
+  serverRevision: number;
   updatedAt: UtcTimestampString;
   deletedAt: UtcTimestampString | null;
 }
@@ -14,13 +14,13 @@ export interface StoredLogbookRecord {
 
 export interface ISyncStore {
   getPage(pageId: string, pilotId: string): Promise<StoredPageRecord | null>;
-  applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString, pilotId: string): Promise<string>;
-  applyPageDelete(pageId: string, deletedAt: UtcTimestampString, pilotId: string): Promise<string>;
+  applyPageUpsert(page: LogbookPage, occurredAt: UtcTimestampString, pilotId: string): Promise<number>;
+  applyPageDelete(pageId: string, deletedAt: UtcTimestampString, pilotId: string): Promise<number>;
   getLogbook(logbookId: string, pilotId: string): Promise<StoredLogbookRecord | null>;
-  applyLogbookUpsert(logbook: Logbook, occurredAt: UtcTimestampString, pilotId: string): Promise<string>;
-  applyLogbookDelete(logbookId: string, pilotId: string): Promise<string>;
+  applyLogbookUpsert(logbook: Logbook, occurredAt: UtcTimestampString, pilotId: string): Promise<number>;
+  applyLogbookDelete(logbookId: string, pilotId: string): Promise<number>;
   getLogbooksForPilot(pilotId: string): Promise<Logbook[]>;
-  getServerRevision(): Promise<string>;
+  getServerRevision(): Promise<number>;
   getChangesSinceCursor(pullCursor: string | null, pilotId: string): Promise<SyncResponse["changes"]>;
   validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean>;
 }
