@@ -18,11 +18,13 @@ export function LogbookShell({
   onCloseSidebar,
 }: LogbookShellProps) {
   return (
-    <section className={`logbook-shell${sidebarOpen ? " drawer-open" : ""}`}>
-      {header}
-      <div className="main-area">
-        {children}
-      </div>
+    <>
+      <section className={`logbook-shell${sidebarOpen ? " drawer-open" : ""}`}>
+        {header}
+        <div className="main-area">
+          {children}
+        </div>
+      </section>
       <div
         className={`drawer-backdrop${sidebarOpen ? " drawer-backdrop-visible" : ""}`}
         onClick={onCloseSidebar}
@@ -36,6 +38,6 @@ export function LogbookShell({
           {aside}
         </div>
       </aside>
-    </section>
+    </>
   );
 }
