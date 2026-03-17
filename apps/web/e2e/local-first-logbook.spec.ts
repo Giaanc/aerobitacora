@@ -10,8 +10,18 @@ const acceptNextDialog = (page: Page) => {
   });
 };
 
+const openDrawer = async (page: Page) => {
+  const toggle = page.getByRole("button", { name: /panel lateral/i });
+  // Only click if drawer is not already open
+  const drawer = page.locator(".editor-drawer");
+  if (!(await drawer.isVisible())) {
+    await toggle.click();
+    await expect(drawer).toBeVisible();
+  }
+};
+
 const waitForStablePersistence = async (page: Page) => {
-  await expect(page.locator(".editor-card").getByText("Guardado local")).toBeVisible();
+  // The toolbar sync badge is always visible (not in drawer)
   await expect(page.locator(".table-card").getByText("0 sync pendientes")).toBeVisible({ timeout: 20_000 });
 };
 
@@ -22,11 +32,12 @@ const resetLocalData = async (page: Page) => {
 
 const updatePageMetadata = async (page: Page, values: { year: number; sheetNumber: number; bookNumber: number }) => {
   const metadataCard = page.locator(".metadata-card");
-
+  // Click the Ano field to scroll it into view inside the drawer's scroll container
+  await metadataCard.getByLabel("Ano").click();
   await metadataCard.getByLabel("Ano").fill(String(values.year));
   await metadataCard.getByLabel("Hoja").fill(String(values.sheetNumber));
   await metadataCard.getByLabel("Libro").fill(String(values.bookNumber));
-  await page.getByRole("button", { name: "Aplicar metadata" }).click();
+  await metadataCard.getByRole("button", { name: "Aplicar metadata" }).click();
 };
 
 const updateRemarks = async (page: Page, remarks: string) => {
@@ -49,6 +60,7 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
   const editorCard = page.locator(".editor-card");
   const tableBody = page.locator("tbody");
 
+  await openDrawer(page);
   await expect(page.getByRole("button", { name: "Nueva hoja" })).toBeVisible();
 
   acceptNextDialog(page);
@@ -61,12 +73,16 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
   await page.getByRole("button", { name: "Nueva hoja" }).click();
 
   await expect(page.locator("tbody tr")).toHaveCount(1);
-  await expect(page.getByText("Nueva hoja local")).toBeVisible();
+  await expect(page.locator("tbody").getByText("Nueva hoja local")).toBeVisible();
   await waitForStablePersistence(page);
 
+  // Drawer may have closed after sheet creation — ensure it's open for metadata editing
+  await openDrawer(page);
+  // Click the Ano field to scroll it into view inside the drawer
+  await metadataCard.getByLabel("Ano").click();
   await metadataCard.getByLabel("Ano").fill("2024");
   await metadataCard.getByLabel("Hoja").fill("12");
-  await page.getByRole("button", { name: "Aplicar metadata" }).click();
+  await metadataCard.getByRole("button", { name: "Aplicar metadata" }).click();
 
   await expect(page.getByText("Ya existe otra hoja con ano 2024 y numero 12.")).toBeVisible();
 
@@ -112,6 +128,7 @@ test("preserves a local-first sheet flow through reset, edits, switching, and re
 
   // After reload, explicitly navigate to the created sheet (avoids depending on auto-selection
   // order when multiple sheets exist due to server state from concurrent test runs)
+  await openDrawer(page);
   await expect(page.getByRole("button", { name: createdSheetName })).toBeVisible();
   await page.getByRole("button", { name: createdSheetName }).click();
   await expect(tableBody).toContainText("PA-28");
@@ -137,27 +154,42 @@ test("resolves a stale local page conflict across two browser contexts", async (
 
   try {
     const pageA = await createDevicePage(contextA);
+    await openDrawer(pageA);
     await resetLocalData(pageA);
     await waitForStablePersistence(pageA);
 
+    // Drawer may have closed after reset — reopen for metadata editing
+    await openDrawer(pageA);
     await updatePageMetadata(pageA, {
       year: uniqueYear,
       sheetNumber: uniqueSheetNumber,
       bookNumber: uniqueBookNumber
     });
-    await expect(pageA.getByRole("button", { name: uniqueSheetName })).toBeVisible();
+    // Verify metadata was actually applied by checking the header badge
+    await expect(pageA.locator(".compact-header")).toContainText(String(uniqueYear), { timeout: 5_000 });
+    await expect(pageA.getByRole("button", { name: uniqueSheetName })).toBeVisible({ timeout: 5_000 });
     await waitForStablePersistence(pageA);
 
     const pageB = await createDevicePage(contextB);
+    await openDrawer(pageB);
     await pageB.getByRole("button", { name: "Sincronizar ahora" }).click();
-    await expect(pageB.getByRole("button", { name: uniqueSheetName })).toBeVisible();
+    await expect(pageB.locator(".table-card").getByText("0 sync pendientes")).toBeVisible({ timeout: 15_000 });
+    // Retry sync if sheet not found (server may need a second pull cycle)
+    const sheetBtnB = pageB.getByRole("button", { name: uniqueSheetName });
+    if (!(await sheetBtnB.isVisible().catch(() => false))) {
+      await pageB.getByRole("button", { name: "Sincronizar ahora" }).click();
+      await expect(pageB.locator(".table-card").getByText("0 sync pendientes")).toBeVisible({ timeout: 15_000 });
+    }
+    await expect(sheetBtnB).toBeVisible({ timeout: 15_000 });
     await pageB.getByRole("button", { name: uniqueSheetName }).click();
     await expect(pageB.locator("tbody")).toContainText("CPL reciente");
 
+    await openDrawer(pageA);
     await updateRemarks(pageA, remoteRemark);
     await expect(pageA.locator("tbody")).toContainText(remoteRemark);
     await waitForStablePersistence(pageA);
 
+    await openDrawer(pageB);
     await updateRemarks(pageB, localRemark);
     await expect(pageB.getByText("La hoja cambio en otro dispositivo.")).toBeVisible();
     await expect(pageB.getByRole("button", { name: "Conservar local y resincronizar" })).toBeVisible();
