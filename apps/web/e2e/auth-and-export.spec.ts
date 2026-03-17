@@ -6,9 +6,15 @@ import { expect, test } from "@playwright/test";
 const mockSyncOk = {
   acceptedMutationIds: [] as string[],
   rejectedMutations: [] as unknown[],
-  pullCursor: null,
-  serverRevision: 0,
-  changes: [] as unknown[]
+  pullCursor: "0",
+  serverRevision: "0",
+  changes: {
+    pages: [],
+    pageServerRevisions: {},
+    entries: [],
+    deletedEntityIds: [],
+    logbooks: []
+  }
 };
 
 // ─── Auth recovery ────────────────────────────────────────────────────────────
