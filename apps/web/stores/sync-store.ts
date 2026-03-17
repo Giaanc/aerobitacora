@@ -2,21 +2,21 @@
 
 import { create } from "zustand";
 import type {
-  BrowserLogbookPageConflict,
-  BrowserRepositorySyncOverview
-} from "../lib/repositories/browser-logbook-repository";
+  ApiLogbookPageConflict,
+  ApiRepositorySyncOverview
+} from "../lib/repositories/api-logbook-repository";
 
-export type LogbookSyncOverview = BrowserRepositorySyncOverview;
+export type LogbookSyncOverview = ApiRepositorySyncOverview;
 
 interface SyncState {
   syncOverview: LogbookSyncOverview | null;
-  activePageConflict: BrowserLogbookPageConflict | null;
+  activePageConflict: ApiLogbookPageConflict | null;
   isResolvingConflict: boolean;
 }
 
 interface SyncActions {
   setSyncOverview: (overview: LogbookSyncOverview | null) => void;
-  setActivePageConflict: (conflict: BrowserLogbookPageConflict | null) => void;
+  setActivePageConflict: (conflict: ApiLogbookPageConflict | null) => void;
   setIsResolvingConflict: (resolving: boolean) => void;
 }
 

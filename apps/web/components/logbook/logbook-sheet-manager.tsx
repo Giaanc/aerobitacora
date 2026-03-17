@@ -1,7 +1,7 @@
 "use client";
 
 import type { LogbookPageSummary } from "@aerobitacora/shared";
-import type { BrowserLogbookPageConflict } from "../../lib/repositories/browser-logbook-repository";
+import type { ApiLogbookPageConflict } from "../../lib/repositories/api-logbook-repository";
 import type { LogbookSyncOverview } from "../../lib/use-logbook-page-editor";
 
 const formatUpdatedAt = (value: string) => {
@@ -41,7 +41,7 @@ export function LogbookSheetManager({
   pages,
   syncOverview
 }: Readonly<{
-  activePageConflict: BrowserLogbookPageConflict | null;
+  activePageConflict: ApiLogbookPageConflict | null;
   activePageId: string | null;
   onCreatePage: () => void;
   onDeleteActivePage: () => void;

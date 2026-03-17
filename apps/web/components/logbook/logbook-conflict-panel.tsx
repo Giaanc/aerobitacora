@@ -1,9 +1,9 @@
 "use client";
 
 import type {
-  BrowserLogbookPageConflict,
-  BrowserLogbookPageConflictResolution
-} from "../../lib/repositories/browser-logbook-repository";
+  ApiLogbookPageConflict,
+  ApiLogbookPageConflictResolution
+} from "../../lib/repositories/api-logbook-repository";
 import type { LogbookSyncOverview } from "../../lib/use-logbook-page-editor";
 
 const formatTimestamp = (value: string | null) => {
@@ -55,7 +55,7 @@ const describeConflict = (type: string) => {
   }
 };
 
-const actionLabels: Record<BrowserLogbookPageConflictResolution, string> = {
+const actionLabels: Record<ApiLogbookPageConflictResolution, string> = {
   server_wins: "Usar version remota",
   keep_local_and_resync: "Conservar local y resincronizar",
   keep_page: "Recuperar hoja remota",
@@ -69,9 +69,9 @@ export function LogbookConflictPanel({
   onResolve,
   syncOverview
 }: Readonly<{
-  conflict: BrowserLogbookPageConflict | null;
+  conflict: ApiLogbookPageConflict | null;
   isResolving: boolean;
-  onResolve: (resolution: BrowserLogbookPageConflictResolution) => void;
+  onResolve: (resolution: ApiLogbookPageConflictResolution) => void;
   syncOverview: LogbookSyncOverview | null;
 }>) {
   if (!conflict) {

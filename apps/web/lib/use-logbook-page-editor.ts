@@ -22,9 +22,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createLogbookViewModel } from "./logbook-view-model";
 import {
-  BrowserLogbookRepository,
-  type BrowserLogbookPageConflictResolution
-} from "./repositories/browser-logbook-repository";
+  ApiLogbookRepository,
+  type ApiLogbookPageConflictResolution
+} from "./repositories/api-logbook-repository";
 import { useLogbookDataStore, type ExtendedLogbookPageSummary, type LogbookPageSource } from "../stores/logbook-data-store";
 import { useSaveStore } from "../stores/save-store";
 import { useSyncStore, type LogbookSyncOverview } from "../stores/sync-store";
@@ -42,7 +42,7 @@ const getTodayIsoDate = (): ISODateString => {
 };
 
 export const useLogbookPageEditor = (pilotId: string | null) => {
-  const repositoryRef = useRef<BrowserLogbookRepository | null>(null);
+  const repositoryRef = useRef<ApiLogbookRepository | null>(null);
   const activePilotIdRef = useRef<string | null>(null);
   const saveQueueRef = useRef<Promise<ExtendedLogbookPageSummary[]>>(Promise.resolve([]));
   const syncQueueRef = useRef<Promise<LogbookSyncOverview | null>>(
@@ -50,7 +50,7 @@ export const useLogbookPageEditor = (pilotId: string | null) => {
   );
 
   if (pilotId && pilotId !== activePilotIdRef.current) {
-    repositoryRef.current = new BrowserLogbookRepository(pilotId);
+    repositoryRef.current = new ApiLogbookRepository(pilotId);
     activePilotIdRef.current = pilotId;
   }
 
@@ -778,7 +778,7 @@ export const useLogbookPageEditor = (pilotId: string | null) => {
   }, []);
 
   const resolveActivePageConflict = useCallback(
-    async (resolution: BrowserLogbookPageConflictResolution) => {
+    async (resolution: ApiLogbookPageConflictResolution) => {
       const repository = repositoryRef.current;
       const currentActivePageId = getDataState().activePageId;
 
