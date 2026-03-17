@@ -41,15 +41,17 @@ const getTodayIsoDate = (): ISODateString => {
   return new Date().toISOString().slice(0, 10) as ISODateString;
 };
 
-export const useLogbookPageEditor = () => {
+export const useLogbookPageEditor = (pilotId: string | null) => {
   const repositoryRef = useRef<BrowserLogbookRepository | null>(null);
+  const activePilotIdRef = useRef<string | null>(null);
   const saveQueueRef = useRef<Promise<ExtendedLogbookPageSummary[]>>(Promise.resolve([]));
   const syncQueueRef = useRef<Promise<LogbookSyncOverview | null>>(
     Promise.resolve(null)
   );
 
-  if (!repositoryRef.current) {
-    repositoryRef.current = new BrowserLogbookRepository();
+  if (pilotId && pilotId !== activePilotIdRef.current) {
+    repositoryRef.current = new BrowserLogbookRepository(pilotId);
+    activePilotIdRef.current = pilotId;
   }
 
   // ── Zustand store reads ──────────────────────────────────────────────────
@@ -407,13 +409,15 @@ export const useLogbookPageEditor = () => {
       }
     };
 
+    if (!repositoryRef.current) return;
+
     void hydratePage();
 
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-once effect; syncRepository is stable
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pilotId drives repository creation; syncRepository is stable
+  }, [pilotId]);
 
   useEffect(() => {
     if (!page || status !== "ready" || saveState !== "dirty") return undefined;

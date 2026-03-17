@@ -73,7 +73,7 @@ export class SyncService {
       acceptedMutationIds.push(mutation.mutationId);
     }
 
-    const serverRevision = await this.store.getServerRevision();
+    const serverRevision = await this.store.getServerRevision(pilotId);
 
     const serverRevisionStr = String(serverRevision);
 

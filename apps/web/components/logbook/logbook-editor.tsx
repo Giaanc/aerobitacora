@@ -14,8 +14,8 @@ import { useLogbookPageEditor } from "../../lib/use-logbook-page-editor";
 import { useAuth } from "../../lib/auth-context";
 
 export function LogbookEditor() {
-  const editor = useLogbookPageEditor();
   const { user } = useAuth();
+  const editor = useLogbookPageEditor(user?.pilotId ?? null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   if (editor.status === "loading") {

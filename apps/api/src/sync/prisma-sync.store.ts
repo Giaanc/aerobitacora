@@ -158,7 +158,14 @@ export class PrismaSyncStore implements ISyncStore {
     return rows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
   }
 
-  public async getServerRevision(): Promise<number> {
+  public async getServerRevision(pilotId?: string): Promise<number> {
+    if (pilotId) {
+      const row = await this.prisma.changeLogEntry.aggregate({
+        where: { pilotId },
+        _max: { revision: true }
+      });
+      return row._max.revision ?? 0;
+    }
     const row = await this.prisma.syncRevision.findUnique({ where: { id: 1 } });
     return row?.value ?? 0;
   }

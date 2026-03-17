@@ -20,7 +20,7 @@ export interface ISyncStore {
   applyLogbookUpsert(logbook: Logbook, occurredAt: UtcTimestampString, pilotId: string): Promise<number>;
   applyLogbookDelete(logbookId: string, pilotId: string): Promise<number>;
   getLogbooksForPilot(pilotId: string): Promise<Logbook[]>;
-  getServerRevision(): Promise<number>;
+  getServerRevision(pilotId?: string): Promise<number>;
   getChangesSinceCursor(pullCursor: string | null, pilotId: string): Promise<SyncResponse["changes"]>;
   validateBaseRevision(mutation: SyncMutation, pilotId: string): Promise<boolean>;
 }
