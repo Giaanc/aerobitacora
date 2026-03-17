@@ -613,11 +613,13 @@ a {
 /* Smooth transition for drawer push — always present so closing animates too */
 @media (min-width: 1100px) {
   .compact-header,
-  .table-card {
+  .table-card,
+  .below-table-panels {
     transition: margin-right 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   }
   .drawer-open .compact-header,
-  .drawer-open .table-card {
+  .drawer-open .table-card,
+  .drawer-open .below-table-panels {
     margin-right: calc(var(--drawer-width) + 14px);
   }
 }
