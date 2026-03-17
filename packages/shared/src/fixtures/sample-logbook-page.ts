@@ -192,6 +192,7 @@ previousTotals.roleMinutes.instructionReceived = hoursTenthsToMinutes(130.5);
 
 export const sampleLogbookPage: LogbookPage = {
   id: pageId,
+  logbookId: null,
   year: 2024,
   sheetNumber: 12,
   bookNumber: null,

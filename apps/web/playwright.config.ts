@@ -7,6 +7,7 @@ const workspaceRoot = path.resolve(__dirname, "../..");
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   timeout: 45_000,
@@ -16,6 +17,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    storageState: "e2e/.auth/state.json",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure"

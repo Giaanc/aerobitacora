@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { flightEntrySchema, logbookPageSchema } from "../schemas/logbook.schema";
+import { flightEntrySchema, logbookPageSchema, logbookSchema } from "../schemas/logbook.schema";
 import type { SyncDeletePayload } from "./contracts";
 
 const utcTimestampSchema = z.custom<`${string}Z`>(
@@ -35,6 +35,12 @@ export const syncMutationSchema = z.union([
   }),
   z.object({
     ...syncMutationBaseSchema,
+    entityName: z.literal("logbook"),
+    operation: z.literal("upsert"),
+    payload: logbookSchema
+  }),
+  z.object({
+    ...syncMutationBaseSchema,
     entityName: z.literal("logbookPage"),
     operation: z.literal("delete"),
     payload: syncDeletePayloadSchema
@@ -42,6 +48,12 @@ export const syncMutationSchema = z.union([
   z.object({
     ...syncMutationBaseSchema,
     entityName: z.literal("flightEntry"),
+    operation: z.literal("delete"),
+    payload: syncDeletePayloadSchema
+  }),
+  z.object({
+    ...syncMutationBaseSchema,
+    entityName: z.literal("logbook"),
     operation: z.literal("delete"),
     payload: syncDeletePayloadSchema
   })
@@ -67,6 +79,7 @@ export const syncResponseSchema = z.object({
     pages: z.array(logbookPageSchema),
     pageServerRevisions: z.record(z.string().min(1), z.string().min(1)),
     entries: z.array(flightEntrySchema),
-    deletedEntityIds: z.array(z.string().min(1))
+    deletedEntityIds: z.array(z.string().min(1)),
+    logbooks: z.array(logbookSchema)
   })
 });

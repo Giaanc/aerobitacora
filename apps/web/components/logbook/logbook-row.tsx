@@ -39,7 +39,7 @@ export function LogbookRow({
       <td className="cell-mono">{row.total}</td>
 
       {row.categoryCells.map((cell) => (
-        <td className="cell-mono" key={cell.key}>
+        <td className="cell-mono col-category-detail" key={cell.key}>
           {cell.value}
         </td>
       ))}
@@ -48,7 +48,7 @@ export function LogbookRow({
       <td className="cell-mono">{row.landingsNoche}</td>
 
       {row.conditionCells.map((cell) => (
-        <td className="cell-mono" key={cell.key}>
+        <td className="cell-mono col-condition-detail" key={cell.key}>
           {cell.value}
         </td>
       ))}
@@ -60,7 +60,7 @@ export function LogbookRow({
       <td className="cell-mono">{row.solo}</td>
 
       {row.roleCells.map((cell) => (
-        <td className="cell-mono" key={cell.key}>
+        <td className="cell-mono col-role-detail" key={cell.key}>
           {cell.value}
         </td>
       ))}

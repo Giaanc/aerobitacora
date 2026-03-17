@@ -27,7 +27,8 @@ import {
 import type {
   MobileEditorSource,
   MobileEditorStatus,
-  MobileSaveState
+  MobileSaveState,
+  MobileSyncState
 } from "../lib/use-mobile-logbook-editor";
 import { MetricCard } from "../ui/MetricCard";
 
@@ -181,9 +182,12 @@ type HomeScreenProps = Readonly<{
   deleteSelectedEntry: () => void;
   errorMessage: string | null;
   lastSavedAt: string | null;
+  lastSyncedAt: string | null;
+  onLogout: () => Promise<void>;
   openPage: (pageId: string) => Promise<void>;
   page: LogbookPage | null;
   pages: readonly LogbookPageSummary[];
+  pilotName: string | null;
   resetAllLocalData: () => void;
   rollups: PageRollups | null;
   saveState: MobileSaveState;
@@ -191,6 +195,8 @@ type HomeScreenProps = Readonly<{
   selectedEntry: FlightEntry | null;
   source: MobileEditorSource;
   status: MobileEditorStatus;
+  syncNow: () => Promise<void>;
+  syncState: MobileSyncState;
 }>;
 
 export function HomeScreen({
@@ -203,16 +209,21 @@ export function HomeScreen({
   deleteSelectedEntry,
   errorMessage,
   lastSavedAt,
+  lastSyncedAt,
+  onLogout,
   openPage,
   page,
   pages,
+  pilotName,
   resetAllLocalData,
   rollups,
   saveState,
   selectEntry,
   selectedEntry,
   source,
-  status
+  status,
+  syncNow,
+  syncState
 }: HomeScreenProps) {
   const resolvedPage = page;
   const [pageFormValues, setPageFormValues] = useState<MobileLogbookPageMetadataFormValues>(
@@ -276,12 +287,21 @@ export function HomeScreen({
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.heroCard}>
-          <Text style={styles.eyebrow}>AeroBitacora / mobile</Text>
-          <Text style={styles.title}>Editor local de bitacora listo para operar tambien desde terreno.</Text>
-          <Text style={styles.copy}>
-            Esta version movil ya permite editar hojas, metadata y filas usando el mismo dominio
-            compartido que web y API, con guardado local-first.
-          </Text>
+          <View style={styles.heroTop}>
+            <Text style={styles.eyebrow}>✈ AeroBitacora</Text>
+            {pilotName ? (
+              <View style={styles.pilotBadge}>
+                <Text style={styles.pilotName}>{pilotName}</Text>
+                <Pressable
+                  onPress={() => { void onLogout(); }}
+                  style={({ pressed }) => [styles.logoutBtn, pressed && styles.logoutBtnPressed]}
+                >
+                  <Text style={styles.logoutLabel}>Salir</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.title}>Bitácora local — opera sin conectividad.</Text>
 
           <View style={styles.statusBanner}>
             <Text style={styles.statusText}>{buildStatusLabel(status, source)}</Text>
@@ -302,6 +322,32 @@ export function HomeScreen({
               <Text style={styles.metaLabel}>Activa</Text>
               <Text style={styles.metaValue}>{selectedEntry ? selectedEntry.lineNumber : "-"}</Text>
             </View>
+          </View>
+
+          <View style={styles.syncBar}>
+            <View style={styles.syncStatus}>
+              <Text style={[
+                styles.syncDot,
+                syncState === "synced" && styles.syncDotOk,
+                syncState === "error" && styles.syncDotError,
+                syncState === "syncing" && styles.syncDotSyncing
+              ]}>●</Text>
+              <Text style={styles.syncLabel}>
+                {syncState === "syncing"
+                  ? "Sincronizando..."
+                  : syncState === "synced" && lastSyncedAt
+                  ? `Sync: ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                  : syncState === "error"
+                  ? "Error al sincronizar"
+                  : "Sin sincronizar"}
+              </Text>
+            </View>
+            <ActionButton
+              label={syncState === "syncing" ? "Sincronizando..." : "Sincronizar"}
+              onPress={() => { void syncNow(); }}
+              disabled={syncState === "syncing" || status !== "ready"}
+              tone="secondary"
+            />
           </View>
 
           <View style={styles.buttonRowWrap}>
@@ -494,6 +540,68 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1.3,
     textTransform: "uppercase"
+  },
+  heroTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  pilotBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
+  pilotName: {
+    fontSize: 12,
+    color: "#5c6a70",
+    fontWeight: "600"
+  },
+  logoutBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#0f6b73"
+  },
+  logoutBtnPressed: {
+    backgroundColor: "#0f6b73"
+  },
+  logoutLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#0f6b73",
+    letterSpacing: 0.5,
+    textTransform: "uppercase"
+  },
+  syncBar: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12
+  },
+  syncStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1
+  },
+  syncDot: {
+    fontSize: 10,
+    color: "#9ba3a8"
+  },
+  syncDotOk: {
+    color: "#2a8f5c"
+  },
+  syncDotError: {
+    color: "#c83232"
+  },
+  syncDotSyncing: {
+    color: "#0f6b73"
+  },
+  syncLabel: {
+    fontSize: 12,
+    color: "#5c6a70"
   },
   title: {
     marginTop: 12,

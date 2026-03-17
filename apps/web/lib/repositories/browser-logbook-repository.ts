@@ -3,10 +3,12 @@ import {
   buildLogbookPageSummary,
   cloneLogbookPage,
   createEntityId,
+  createLogbook,
   createUtcTimestamp,
   sortLogbookPageSummaries,
   syncResponseSchema,
   type LocalLogbookRepository,
+  type Logbook,
   type LogbookPageConflict,
   type LogbookPageConflictResolution,
   type LogbookPage,
@@ -40,6 +42,14 @@ type StoredPageConflict =
       type: "remote-delete";
       localServerRevision: string | null;
     };
+
+interface StoredLogbook {
+  id: string;
+  title: string;
+  pilotId: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 interface StoredLogbookPage {
   id: string;
@@ -84,7 +94,8 @@ const SETTINGS_KEYS = {
   pullCursor: "pullCursor",
   lastSyncAt: "lastSyncAt",
   lastSyncError: "lastSyncError",
-  status: "status"
+  status: "status",
+  activeLogbookId: "activeLogbookId"
 } as const;
 
 const DEFAULT_SYNC_STATUS: BrowserRepositorySyncStatus = "idle";
@@ -93,9 +104,10 @@ class AeroBitacoraDexieDatabase extends Dexie {
   public pages!: Table<StoredLogbookPage, string>;
   public deleteTombstones!: Table<StoredDeleteTombstone, string>;
   public settings!: Table<StoredRepositorySetting, string>;
+  public logbooks!: Table<StoredLogbook, string>;
 
-  public constructor() {
-    super("aerobitacora");
+  public constructor(dbName: string) {
+    super(dbName);
 
     this.version(1).stores({
       pages: "id, year, sheetNumber, updatedAt"
@@ -106,12 +118,15 @@ class AeroBitacoraDexieDatabase extends Dexie {
       deleteTombstones: "entityId, deletedAt, syncState",
       settings: "key"
     });
+
+    this.version(3).stores({
+      pages: "id, year, sheetNumber, updatedAt, syncState",
+      deleteTombstones: "entityId, deletedAt, syncState",
+      settings: "key",
+      logbooks: "id, pilotId, updatedAt"
+    });
   }
 }
-
-const database = new AeroBitacoraDexieDatabase();
-
-const trimBaseUrl = (baseUrl: string) => baseUrl.replace(/\/+$/, "");
 
 const formatSyncError = (error: unknown) => {
   return error instanceof Error ? error.message : "No se pudo sincronizar con el servidor.";
@@ -123,10 +138,16 @@ const derivePageUpdatedAt = (page: LogbookPage, fallback: UtcTimestampString) =>
 };
 
 export class BrowserLogbookRepository implements LocalLogbookRepository {
-  public async savePage(page: LogbookPage): Promise<void> {
-    const existing = await database.pages.get(page.id);
+  private readonly database: AeroBitacoraDexieDatabase;
 
-    await database.pages.put({
+  public constructor(pilotId: string) {
+    this.database = new AeroBitacoraDexieDatabase(`aerobitacora-${pilotId}`);
+  }
+
+  public async savePage(page: LogbookPage): Promise<void> {
+    const existing = await this.database.pages.get(page.id);
+
+    await this.database.pages.put({
       id: page.id,
       year: page.year,
       sheetNumber: page.sheetNumber,
@@ -141,12 +162,12 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
   }
 
   public async getPage(pageId: string): Promise<LogbookPage | null> {
-    const record = await database.pages.get(pageId);
+    const record = await this.database.pages.get(pageId);
     return record?.payload ?? null;
   }
 
   public async listPages(): Promise<LogbookPageSummary[]> {
-    const pages = await database.pages.toArray();
+    const pages = await this.database.pages.toArray();
 
     return sortLogbookPageSummaries(
       pages.map((page) =>
@@ -159,7 +180,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
   }
 
   public async getPageConflict(pageId: string): Promise<LogbookPageConflict | null> {
-    const record = await database.pages.get(pageId);
+    const record = await this.database.pages.get(pageId);
 
     if (!record || record.syncState !== "conflict" || record.conflict == null) {
       return null;
@@ -172,8 +193,8 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
     pageId: string,
     resolution: LogbookPageConflictResolution
   ): Promise<void> {
-    await database.transaction("rw", database.pages, database.deleteTombstones, database.settings, async () => {
-      const record = await database.pages.get(pageId);
+    await this.database.transaction("rw", this.database.pages, this.database.deleteTombstones, this.database.settings, async () => {
+      const record = await this.database.pages.get(pageId);
 
       if (!record || record.syncState !== "conflict" || record.conflict == null) {
         throw new Error(`No hay un conflicto activo para la pagina ${pageId}.`);
@@ -186,7 +207,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
           if (resolution === "server_wins") {
             const remotePage = cloneLogbookPage(record.conflict.remotePage);
 
-            await database.pages.put({
+            await this.database.pages.put({
               id: record.id,
               year: remotePage.year,
               sheetNumber: remotePage.sheetNumber,
@@ -202,7 +223,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
           }
 
           if (resolution === "keep_local_and_resync") {
-            await database.pages.put({
+            await this.database.pages.put({
               ...record,
               updatedAt: now,
               syncState: "local",
@@ -219,7 +240,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
           if (resolution === "keep_page") {
             const remotePage = cloneLogbookPage(record.conflict.remotePage);
 
-            await database.pages.put({
+            await this.database.pages.put({
               id: record.id,
               year: remotePage.year,
               sheetNumber: remotePage.sheetNumber,
@@ -235,8 +256,8 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
           }
 
           if (resolution === "delete_locally_again") {
-            await database.pages.delete(pageId);
-            await database.deleteTombstones.put({
+            await this.database.pages.delete(pageId);
+            await this.database.deleteTombstones.put({
               entityId: pageId,
               entityName: "logbookPage",
               deletedAt: now,
@@ -251,13 +272,13 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
 
         case "remote-delete": {
           if (resolution === "accept_remote_delete") {
-            await database.pages.delete(pageId);
-            await database.deleteTombstones.delete(pageId);
+            await this.database.pages.delete(pageId);
+            await this.database.deleteTombstones.delete(pageId);
             break;
           }
 
           if (resolution === "keep_local_and_resync") {
-            await database.pages.put({
+            await this.database.pages.put({
               ...record,
               updatedAt: now,
               syncState: "local",
@@ -276,13 +297,13 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
   }
 
   public async deletePage(pageId: string): Promise<void> {
-    const existing = await database.pages.get(pageId);
+    const existing = await this.database.pages.get(pageId);
 
-    await database.transaction("rw", database.pages, database.deleteTombstones, async () => {
-      await database.pages.delete(pageId);
+    await this.database.transaction("rw", this.database.pages, this.database.deleteTombstones, async () => {
+      await this.database.pages.delete(pageId);
 
       if (existing?.serverRevision) {
-        await database.deleteTombstones.put({
+        await this.database.deleteTombstones.put({
           entityId: pageId,
           entityName: "logbookPage",
           deletedAt: createUtcTimestamp(),
@@ -290,13 +311,13 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
           baseServerRevision: existing.serverRevision
         });
       } else {
-        await database.deleteTombstones.delete(pageId);
+        await this.database.deleteTombstones.delete(pageId);
       }
     });
   }
 
   public async clearPages(): Promise<void> {
-    const existingPages = await database.pages.toArray();
+    const existingPages = await this.database.pages.toArray();
     const tombstones = existingPages
       .filter((page) => page.serverRevision !== null)
       .map<StoredDeleteTombstone>((page) => ({
@@ -307,11 +328,11 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
         baseServerRevision: page.serverRevision
       }));
 
-    await database.transaction("rw", database.pages, database.deleteTombstones, async () => {
-      await database.pages.clear();
+    await this.database.transaction("rw", this.database.pages, this.database.deleteTombstones, async () => {
+      await this.database.pages.clear();
 
       if (tombstones.length > 0) {
-        await database.deleteTombstones.bulkPut(tombstones);
+        await this.database.deleteTombstones.bulkPut(tombstones);
       }
     });
   }
@@ -339,7 +360,40 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
     };
   }
 
-  public async syncWithServer(apiBaseUrl: string): Promise<BrowserRepositorySyncOverview> {
+  public async listLogbooks(): Promise<Logbook[]> {
+    const rows = await this.database.logbooks.toArray();
+    return rows.map((r) => ({ id: r.id, pilotId: r.pilotId, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+  }
+
+  public async getActiveLogbookId(): Promise<string | null> {
+    return this.getSetting(SETTINGS_KEYS.activeLogbookId);
+  }
+
+  public async setActiveLogbookId(logbookId: string): Promise<void> {
+    await this.writeSettings({ [SETTINGS_KEYS.activeLogbookId]: logbookId });
+  }
+
+  public async ensureDefaultLogbook(pilotId: string): Promise<Logbook> {
+    const existing = await this.database.logbooks.toArray();
+    if (existing.length > 0) {
+
+      const first = existing[0]!;
+      return { id: first.id, pilotId: first.pilotId, title: first.title, createdAt: first.createdAt, updatedAt: first.updatedAt };
+    }
+    const now = createUtcTimestamp();
+    const logbook = createLogbook({ title: "Mi Bitácora", pilotId, now });
+    await this.database.logbooks.put(logbook);
+    await this.writeSettings({ [SETTINGS_KEYS.activeLogbookId]: logbook.id });
+    return logbook;
+  }
+
+  public async saveLogbook(logbook: Logbook): Promise<void> {
+    await this.database.logbooks.put({ ...logbook });
+  }
+
+  // apiBaseUrl kept for interface compatibility but unused — sync goes through
+  // the Next.js BFF proxy at /api/sync which injects the httpOnly JWT server-side.
+  public async syncWithServer(_apiBaseUrl?: string): Promise<BrowserRepositorySyncOverview> {
     await this.writeSettings({
       [SETTINGS_KEYS.status]: "syncing",
       [SETTINGS_KEYS.lastSyncError]: ""
@@ -349,7 +403,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
       const deviceId = await this.getOrCreateDeviceId();
       const pullCursor = await this.getSetting(SETTINGS_KEYS.pullCursor);
       const outgoingMutations = await this.buildOutgoingMutations();
-      const response = await fetch(`${trimBaseUrl(apiBaseUrl)}/v1/sync`, {
+      const response = await fetch("/api/sync", {
         method: "POST",
         headers: {
           "content-type": "application/json"
@@ -382,8 +436,8 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
 
   private async buildOutgoingMutations() {
     const [pages, deleteTombstones] = await Promise.all([
-      database.pages.where("syncState").anyOf(["local", "error"]).sortBy("updatedAt"),
-      database.deleteTombstones.where("syncState").anyOf(["local", "error"]).sortBy("deletedAt")
+      this.database.pages.where("syncState").anyOf(["local", "error"]).sortBy("updatedAt"),
+      this.database.deleteTombstones.where("syncState").anyOf(["local", "error"]).sortBy("deletedAt")
     ]);
 
     return [
@@ -434,11 +488,12 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
     const remotelyDeletedPageIds = new Set(response.changes.deletedEntityIds);
     const acceptedPageIds = new Set<string>();
 
-    await database.transaction(
+    await this.database.transaction(
       "rw",
-      database.pages,
-      database.deleteTombstones,
-      database.settings,
+      this.database.pages,
+      this.database.deleteTombstones,
+      this.database.settings,
+      this.database.logbooks,
       async () => {
         const appliedAt = createUtcTimestamp();
 
@@ -447,11 +502,11 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
 
           if (acceptedMutationIds.has(item.mutation.mutationId)) {
             if (item.operation === "upsert") {
-              const existingPage = await database.pages.get(item.entityId);
+              const existingPage = await this.database.pages.get(item.entityId);
 
               if (existingPage) {
                 const incomingPage = incomingPages.get(item.entityId) ?? existingPage.payload;
-                await database.pages.put({
+                await this.database.pages.put({
                   ...existingPage,
                   year: incomingPage.year,
                   sheetNumber: incomingPage.sheetNumber,
@@ -467,14 +522,14 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
 
               acceptedPageIds.add(item.entityId);
             } else {
-              await database.deleteTombstones.delete(item.entityId);
+              await this.database.deleteTombstones.delete(item.entityId);
             }
 
             continue;
           }
 
           if (item.operation === "upsert") {
-            const existingPage = await database.pages.get(item.entityId);
+            const existingPage = await this.database.pages.get(item.entityId);
 
             if (!existingPage) {
               continue;
@@ -499,7 +554,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
                     : existingPage.conflict ?? null
                 : null;
 
-            await database.pages.put({
+            await this.database.pages.put({
               ...existingPage,
               syncState: rejectionReason === "stale_base_revision" ? "conflict" : "error",
               conflict: nextConflict
@@ -507,7 +562,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
             continue;
           }
 
-          const tombstone = await database.deleteTombstones.get(item.entityId);
+          const tombstone = await this.database.deleteTombstones.get(item.entityId);
 
           if (!tombstone) {
             continue;
@@ -516,8 +571,8 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
           const remotePage = incomingPages.get(item.entityId);
 
           if (rejectionReason === "stale_base_revision" && remotePage) {
-            await database.deleteTombstones.delete(item.entityId);
-            await database.pages.put({
+            await this.database.deleteTombstones.delete(item.entityId);
+            await this.database.pages.put({
               id: remotePage.id,
               year: remotePage.year,
               sheetNumber: remotePage.sheetNumber,
@@ -538,14 +593,14 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
             continue;
           }
 
-          await database.deleteTombstones.put({
+          await this.database.deleteTombstones.put({
             ...tombstone,
             syncState: rejectionReason === "stale_base_revision" ? "conflict" : "error"
           });
         }
 
         for (const page of response.changes.pages) {
-          const existingPage = await database.pages.get(page.id);
+          const existingPage = await this.database.pages.get(page.id);
 
           if (
             existingPage &&
@@ -555,7 +610,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
             continue;
           }
 
-          await database.pages.put({
+          await this.database.pages.put({
             id: page.id,
             year: page.year,
             sheetNumber: page.sheetNumber,
@@ -570,20 +625,20 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
         }
 
         for (const deletedEntityId of response.changes.deletedEntityIds) {
-          const existingPage = await database.pages.get(deletedEntityId);
+          const existingPage = await this.database.pages.get(deletedEntityId);
 
-          await database.deleteTombstones.delete(deletedEntityId);
+          await this.database.deleteTombstones.delete(deletedEntityId);
 
           if (!existingPage) {
             continue;
           }
 
           if (existingPage.syncState === "synced") {
-            await database.pages.delete(deletedEntityId);
+            await this.database.pages.delete(deletedEntityId);
             continue;
           }
 
-          await database.pages.put({
+          await this.database.pages.put({
             ...existingPage,
             syncState: "conflict",
             conflict: {
@@ -597,6 +652,10 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
         const hasNonConflictRejections = response.rejectedMutations.some(
           (rejection) => rejection.reason !== "stale_base_revision"
         );
+
+        for (const logbook of (response.changes.logbooks ?? [])) {
+          await this.database.logbooks.put({ id: logbook.id, pilotId: logbook.pilotId, title: logbook.title, createdAt: logbook.createdAt, updatedAt: logbook.updatedAt });
+        }
 
         await this.writeSettings({
           [SETTINGS_KEYS.pullCursor]: response.pullCursor,
@@ -612,12 +671,12 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
   }
 
   private async markPendingRecordsAsError() {
-    await database.transaction("rw", database.pages, database.deleteTombstones, async () => {
-      const pages = await database.pages.where("syncState").equals("local").toArray();
-      const tombstones = await database.deleteTombstones.where("syncState").equals("local").toArray();
+    await this.database.transaction("rw", this.database.pages, this.database.deleteTombstones, async () => {
+      const pages = await this.database.pages.where("syncState").equals("local").toArray();
+      const tombstones = await this.database.deleteTombstones.where("syncState").equals("local").toArray();
 
       if (pages.length > 0) {
-        await database.pages.bulkPut(
+        await this.database.pages.bulkPut(
           pages.map((page) => ({
             ...page,
             syncState: "error" as const
@@ -626,7 +685,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
       }
 
       if (tombstones.length > 0) {
-        await database.deleteTombstones.bulkPut(
+        await this.database.deleteTombstones.bulkPut(
           tombstones.map((tombstone) => ({
             ...tombstone,
             syncState: "error" as const
@@ -638,8 +697,8 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
 
   private async getPendingMutationCount() {
     const [pendingPages, pendingDeletes] = await Promise.all([
-      database.pages.where("syncState").anyOf(["local", "error"]).count(),
-      database.deleteTombstones.where("syncState").anyOf(["local", "error"]).count()
+      this.database.pages.where("syncState").anyOf(["local", "error"]).count(),
+      this.database.deleteTombstones.where("syncState").anyOf(["local", "error"]).count()
     ]);
 
     return pendingPages + pendingDeletes;
@@ -647,8 +706,8 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
 
   private async getConflictCount() {
     const [conflictedPages, conflictedDeletes] = await Promise.all([
-      database.pages.where("syncState").equals("conflict").count(),
-      database.deleteTombstones.where("syncState").equals("conflict").count()
+      this.database.pages.where("syncState").equals("conflict").count(),
+      this.database.deleteTombstones.where("syncState").equals("conflict").count()
     ]);
 
     return conflictedPages + conflictedDeletes;
@@ -728,7 +787,7 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
   }
 
   private async getSetting(key: string) {
-    const record = await database.settings.get(key);
+    const record = await this.database.settings.get(key);
     return record?.value ?? null;
   }
 
@@ -739,6 +798,6 @@ export class BrowserLogbookRepository implements LocalLogbookRepository {
       return;
     }
 
-    await database.settings.bulkPut(entries);
+    await this.database.settings.bulkPut(entries);
   }
 }
