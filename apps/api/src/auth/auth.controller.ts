@@ -1,20 +1,9 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthService, type JwtPayload } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { PILOT_STORE, type IPilotStore } from './pilot-store.interface';
-
-interface RegisterBody {
-  email: string;
-  password: string;
-  name?: string;
-  licenseNumber?: string;
-}
-
-interface LoginBody {
-  email: string;
-  password: string;
-}
+import { RegisterDto, LoginDto } from './auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -30,19 +19,13 @@ export class AuthController {
   }
 
   @Post('register')
-  async register(@Body() body: RegisterBody) {
-    if (!body.email || !body.password) {
-      throw new BadRequestException('email_and_password_required');
-    }
+  async register(@Body() body: RegisterDto) {
     return this.authService.register(body.email, body.password, body.name, body.licenseNumber);
   }
 
   @Post('login')
   @HttpCode(200)
-  async login(@Body() body: LoginBody) {
-    if (!body.email || !body.password) {
-      throw new BadRequestException('email_and_password_required');
-    }
+  async login(@Body() body: LoginDto) {
     return this.authService.login(body.email, body.password);
   }
 
